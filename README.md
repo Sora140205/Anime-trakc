@@ -17,4 +17,4 @@ Web app (PWA) cài được lên Android. Dữ liệu cũ của v1/v2 vẫn dùn
 
 ## Lưu ý
 - Cần internet để random, tìm kiếm và lấy danh sách mùa liên quan (AniList API, có giới hạn tốc độ).
-- Dữ liệu cá nhân nằm trong localStorage. Xóa dữ liệu trình duyệt hoặc gỡ app sẽ mất, hãy dùng nút Xuất bản sao lưu định kỳ.
+- Dữ liệu cá nhân nằm trong localStorage. Xóa dữ liệu trình duyệt hoặc gỡ app sẽ mất, hãy dùng nút Xuất bản sao lưu định kỳ...
