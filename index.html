@@ -15,7 +15,7 @@
     <header class="topbar">
       <div class="brand-mark">✦</div>
       <div class="brand-copy"><strong>SORAPHINE</strong><span>ANIME JOURNAL</span></div>
-      <button class="icon-btn" id="refreshBtn" aria-label="Làm mới dữ liệu" title="Làm mới">↻</button>
+      <button class="icon-btn" id="refreshBtn" aria-label="Random bộ khác" title="Random bộ khác">↻</button>
     </header>
 
     <main>
@@ -28,16 +28,12 @@
         </div>
         <div class="random-actions">
           <button class="primary-btn" id="randomBtn"><span>✦</span> RANDOM ANIME</button>
-          <div class="small-note" id="randomNote">Mỗi lượt sẽ chọn một anime khác lượt trước.</div>
+          <div class="small-note" id="randomNote">Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.</div>
         </div>
         <div class="result-actions hidden" id="resultActions">
           <button class="secondary-btn" id="unwatchedBtn">＋ Chưa xem</button>
           <button class="success-btn" id="watchedBtn">✓ Đã xem</button>
-        </div>
-        <div class="rating-panel hidden" id="ratingPanel">
-          <label for="ratingInput">Đánh giá của Soraphine</label>
-          <div class="rating-row"><input id="ratingInput" type="range" min="1" max="10" value="8"><strong id="ratingValue">8/10</strong></div>
-          <button class="save-rating" id="saveRatingBtn">Lưu điểm</button>
+          <button class="never-btn" id="neverBtn">⊘ Không bao giờ xem</button>
         </div>
       </section>
 
@@ -48,10 +44,20 @@
         <div class="segmented">
           <button class="segment active" data-filter="unwatched">Chưa xem <b id="unwatchedCount">0</b></button>
           <button class="segment" data-filter="watched">Đã xem <b id="watchedCount">0</b></button>
+          <button class="segment" data-filter="never">Không xem <b id="neverCount">0</b></button>
         </div>
         <div class="search-wrap"><span>⌕</span><input id="librarySearch" placeholder="Tìm trong thư viện..."></div>
         <div class="anime-grid" id="libraryGrid"></div>
         <div class="empty-list hidden" id="libraryEmpty">Chưa có anime nào ở đây.<br><span>Hãy random một bộ rồi lưu vào thư viện nhé.</span></div>
+      </section>
+
+      <section class="view" id="view-search">
+        <div class="eyebrow">FIND A STORY</div>
+        <h1>Tìm kiếm</h1>
+        <p class="subhead">Gõ tên anime rồi chọn trạng thái ngay tại đây.</p>
+        <div class="search-wrap"><span>⌕</span><input id="searchInput" placeholder="Tên anime (romaji, tiếng Anh...)" autocomplete="off" enterkeyhint="search"></div>
+        <div class="small-note search-note" id="searchNote">Gõ ít nhất 2 ký tự để tìm.</div>
+        <div class="search-list" id="searchList"></div>
       </section>
 
       <section class="view" id="view-ratings">
@@ -60,7 +66,7 @@
         <p class="subhead">Bảng xếp hạng theo cảm nhận của riêng Soraphine.</p>
         <div class="rating-summary"><div><span>Đã chấm điểm</span><strong id="ratedTotal">0</strong></div><div><span>Điểm trung bình</span><strong id="averageRating">—</strong></div></div>
         <div class="rated-list" id="ratedList"></div>
-        <div class="empty-list hidden" id="ratingsEmpty">Chưa có đánh giá nào.<br><span>Đánh dấu đã xem và chấm điểm anime nhé.</span></div>
+        <div class="empty-list hidden" id="ratingsEmpty">Chưa có đánh giá nào.<br><span>Vào Thư viện → Đã xem rồi bấm ★ Chấm điểm nhé.</span></div>
       </section>
 
       <section class="view" id="view-stats">
@@ -71,9 +77,10 @@
           <div class="stat-card"><span>Tổng đã lưu</span><strong id="statTotal">0</strong><small>anime</small></div>
           <div class="stat-card"><span>Đã xem</span><strong id="statWatched">0</strong><small>hoàn thành / đã xem</small></div>
           <div class="stat-card"><span>Chưa xem</span><strong id="statUnwatched">0</strong><small>trong watchlist</small></div>
-          <div class="stat-card"><span>Điểm trung bình</span><strong id="statAverage">—</strong><small>trên 10</small></div>
+          <div class="stat-card"><span>Không bao giờ xem</span><strong id="statNever">0</strong><small>không hiện khi random</small></div>
+          <div class="stat-card wide"><span>Điểm trung bình</span><strong id="statAverage">—</strong><small>trên 10</small></div>
         </div>
-        <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime Soraphine lưu.</p></div>
+        <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime đã xem + chưa xem.</p></div>
         <button class="danger-ghost" id="exportBtn">Xuất bản sao lưu dữ liệu</button>
       </section>
     </main>
@@ -81,9 +88,35 @@
     <nav class="bottom-nav">
       <button class="nav-item active" data-view="random"><span>✦</span><small>Random</small></button>
       <button class="nav-item" data-view="library"><span>▤</span><small>Thư viện</small></button>
+      <button class="nav-item" data-view="search"><span>⌕</span><small>Tìm kiếm</small></button>
       <button class="nav-item" data-view="ratings"><span>☆</span><small>Đánh giá</small></button>
       <button class="nav-item" data-view="stats"><span>◷</span><small>Thống kê</small></button>
     </nav>
+
+    <div class="modal" id="relatedModal">
+      <div class="sheet">
+        <div class="eyebrow">CÙNG MỘT LOẠT</div>
+        <h2 id="relTitle">Các phần liên quan</h2>
+        <p class="subhead" id="relSub">Chọn trạng thái cho từng phần, hoặc áp dụng cho tất cả.</p>
+        <div class="bulk-row">
+          <button class="st-btn unwatched" data-bulk="unwatched">Tất cả: Chưa xem</button>
+          <button class="st-btn watched" data-bulk="watched">Tất cả: Đã xem</button>
+          <button class="st-btn never" data-bulk="never">Tất cả: Không xem</button>
+        </div>
+        <div class="rel-list" id="relList"></div>
+        <button class="primary-btn rel-done" id="relDone">XONG · RANDOM TIẾP</button>
+      </div>
+    </div>
+
+    <div class="modal" id="ratingModal">
+      <div class="sheet">
+        <div class="eyebrow">YOUR OPINION</div>
+        <h2 id="ratingTitle">Chấm điểm</h2>
+        <div class="rating-row"><input id="ratingInput" type="range" min="1" max="10" value="8"><strong id="ratingValue">8/10</strong></div>
+        <div class="sheet-actions"><button class="secondary-btn" id="ratingCancel">Đóng</button><button class="success-btn" id="saveRatingBtn">Lưu điểm</button></div>
+      </div>
+    </div>
+
     <div class="toast" id="toast"></div>
   </div>
   <script src="app.js"></script>

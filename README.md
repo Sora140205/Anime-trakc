@@ -1,28 +1,20 @@
-# Soraphine Anime Tracker
+# Soraphine Anime Tracker v3
 
-Bản prototype web app cài được lên Android như PWA.
+Web app (PWA) cài được lên Android. Dữ liệu cũ của v1/v2 vẫn dùng tiếp được (cùng key localStorage).
 
-## Tính năng
-- Random anime từ danh mục AniList (lọc anime người lớn).
-- Anime đã đánh dấu **Đã xem** sẽ không xuất hiện lại trong random.
-- Anime **Chưa xem** vẫn có thể xuất hiện trong random và nằm trong tab Chưa xem.
-- Chấm điểm cá nhân 1–10 cho anime đã xem.
-- Thư viện, tìm kiếm, thống kê, xuất JSON sao lưu.
-- Trạng thái và điểm số lưu trong localStorage trên thiết bị.
+## Có gì mới ở v3
+- **Random nhanh hơn**: tải trước ~50 anime vào hàng đợi, bấm Random là hiện ngay; hàng đợi tự nạp thêm ở nền.
+- **Không bao giờ xem**: trạng thái thứ 3. Bộ nào Đã xem hoặc Không bao giờ xem sẽ không hiện lại khi random. Vào Thư viện → Không xem để chuyển sang Đã xem / Chưa xem.
+- **Tab Tìm kiếm** (tab thứ 3): gõ tên rồi bấm trạng thái ngay. Bấm lại đúng trạng thái đang chọn để bỏ.
+- **Pop-up nhiều mùa**: sau khi chọn trạng thái cho bộ vừa random, nếu còn mùa / OVA / movie / spin-off chưa đánh dấu thì hiện pop-up để chọn từng phần hoặc chọn cho tất cả.
+- **Tự random tiếp** sau khi chọn trạng thái (và đóng pop-up nếu có).
+- Chấm điểm chuyển sang Thư viện → Đã xem → ★ Chấm điểm (hoặc chạm vào một dòng ở tab Đánh giá).
+- Sửa header bị thanh trạng thái điện thoại đè lên.
+- Service worker đổi sang "ưu tiên mạng", nên lần sau cập nhật app sẽ nhận bản mới nhanh hơn.
 
 ## Chạy thử
-Mở thư mục này bằng một máy chủ web tĩnh. Ví dụ:
-`python -m http.server 8000`
-Sau đó truy cập `http://localhost:8000`.
-
-Để cài trên Android:
-1. Đưa thư mục lên một dịch vụ host tĩnh có HTTPS (ví dụ GitHub Pages hoặc Netlify).
-2. Mở đường dẫn HTTPS bằng Chrome trên Android.
-3. Chọn menu ⋮ → **Cài đặt ứng dụng** hoặc **Thêm vào màn hình chính**.
+`python -m http.server 8000` rồi mở `http://localhost:8000`.
 
 ## Lưu ý
-- Đây là bản prototype PWA, chưa phải APK native.
-- AniList API và internet cần thiết để tìm anime ngẫu nhiên; dữ liệu cá nhân được lưu cục bộ trên trình duyệt.
-- AniList có giới hạn tốc độ API. Nếu gọi quá nhanh, hãy đợi rồi thử lại.
-- Random lấy một trang ngẫu nhiên trong danh mục anime được AniList sắp theo độ phổ biến; không thể đảm bảo bao phủ mọi anime từng tồn tại.
-- Khi xóa dữ liệu trình duyệt hoặc gỡ app, dữ liệu cục bộ có thể mất. Hãy dùng nút Xuất bản sao lưu định kỳ.
+- Cần internet để random, tìm kiếm và lấy danh sách mùa liên quan (AniList API, có giới hạn tốc độ).
+- Dữ liệu cá nhân nằm trong localStorage. Xóa dữ liệu trình duyệt hoặc gỡ app sẽ mất, hãy dùng nút Xuất bản sao lưu định kỳ.
