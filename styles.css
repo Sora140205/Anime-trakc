@@ -41,3 +41,10 @@
 .rel-tag{display:inline-block;font-size:9px;padding:3px 7px;border:1px solid #55476e;border-radius:20px;color:#d4c4fa;margin-top:5px}
 .rel-done{margin-top:2px}
 .sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+
+/* chấm điểm cuối luồng */
+.rate-list{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.rate-item{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px}
+.score-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.score-chip{height:38px;border-radius:9px;border:1px solid var(--line);background:#2a2438;color:var(--text);font-weight:700;font-size:13px}
+.score-chip.active{background:#44345f;border-color:var(--purple);color:#fff}

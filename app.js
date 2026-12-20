@@ -30,7 +30,7 @@ let busy = false;            // đang random
 let locked = false;          // đang xử lý sau khi bấm trạng thái
 let filling = null;          // promise tải thêm hàng đợi
 let relState = null;         // popup nhiều mùa đang mở
-let ratingId = null;         // anime đang chấm điểm
+let rateState = null;        // popup chấm điểm đang mở
 let searchResults = [], searchTimer = null, searchSeq = 0;
 
 /* ---------- tiện ích ---------- */
@@ -140,7 +140,6 @@ function showCurrent(a) {
   $('randomStage').innerHTML = `<article class="anime-feature"><img src="${esc(a.image)}" alt="Poster ${esc(a.title)}"><div><h2>${esc(a.title)}</h2><div class="native-title">${esc(a.romaji)}</div><div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${saved === 'unwatched' ? 'Chưa xem' : saved === 'watched' ? 'Đã xem' : 'Không xem'}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)}<br>${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
   $('resultActions').classList.remove('hidden');
   $('randomNote').textContent = 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.';
-  getRelated(a.id).catch(() => {}); // tải sẵn các mùa/OVA trong lúc bạn xem
 }
 function setActionsDisabled(on) {
   ['unwatchedBtn', 'watchedBtn', 'neverBtn'].forEach(id => $(id).disabled = on);
@@ -151,11 +150,20 @@ async function pick(status) {
   const a = current;
   setItem(a, status);
   toast(STATUS_TEXT[status]);
-  try {
-    $('randomNote').textContent = 'Đang kiểm tra các mùa / phần liên quan...';
-    const rel = await getRelated(a.id);
-    if (rel.some(r => !statusOf(r.id))) await openRelated(a, rel);
-  } catch { /* lỗi mạng: bỏ qua popup, random tiếp */ }
+  if (status === 'watched') {
+    // Chỉ khi chọn "Đã xem": hỏi các mùa liên quan, rồi chấm điểm
+    let rateList = [a];
+    try {
+      $('randomNote').textContent = 'Đang kiểm tra các mùa / phần liên quan...';
+      const rel = await getRelated(a.id);
+      if (rel.some(r => !statusOf(r.id))) {
+        const before = new Set(rel.filter(r => statusOf(r.id) === 'watched').map(r => r.id));
+        await openRelated(a, rel);
+        rateList = [a, ...rel.filter(r => statusOf(r.id) === 'watched' && !before.has(r.id))];
+      }
+    } catch { /* lỗi mạng: bỏ qua pop-up mùa */ }
+    await openRatings(rateList, true);
+  }
   locked = false; setActionsDisabled(false);
   $('randomNote').textContent = 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.';
   await nextRandom();
@@ -251,18 +259,28 @@ function renderSearch() {
 }
 
 /* ---------- Đánh giá / Thống kê ---------- */
-function openRating(id) {
-  const it = db.items[id]; if (!it) return;
-  ratingId = id;
-  $('ratingTitle').textContent = it.title;
-  $('ratingInput').value = it.rating || 8;
-  $('ratingValue').textContent = $('ratingInput').value + '/10';
-  $('ratingModal').classList.add('open');
+function openRatings(list, next = false) {
+  return new Promise(resolve => {
+    rateState = { list: list.map(a => ({ id: a.id, title: a.title, image: a.image, format: a.format, year: a.year })), resolve };
+    $('rateTitle').textContent = list.length > 1 ? 'Chấm điểm các phần vừa xem' : 'Chấm điểm';
+    $('rateDone').textContent = next ? 'XONG · RANDOM TIẾP' : 'XONG';
+    renderRateModal();
+    $('rateModal').classList.add('open');
+    $('rateModal').querySelector('.sheet').scrollTop = 0;
+  });
 }
-function closeRating() { $('ratingModal').classList.remove('open'); ratingId = null; }
-function saveRating() {
-  if (ratingId && db.items[ratingId]) { db.items[ratingId].rating = Number($('ratingInput').value); persist(); toast('Đã lưu điểm đánh giá'); }
-  closeRating();
+function closeRatings() {
+  $('rateModal').classList.remove('open');
+  const s = rateState; rateState = null;
+  if (s) s.resolve();
+}
+function renderRateModal() {
+  if (!rateState) return;
+  $('rateList').innerHTML = rateState.list.map(a => {
+    const r = db.items[a.id]?.rating || 0;
+    const chips = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="score-chip${r === n ? ' active' : ''}" data-id="${a.id}" data-score="${n}">${n}</button>`).join('');
+    return `<div class="rate-item"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(a.title)}</strong><small>${esc(a.format)} · ${esc(a.year)}</small></div></div><div class="score-row">${chips}</div></div>`;
+  }).join('');
 }
 function renderRatings() {
   const rated = Object.values(db.items).filter(x => x.status === 'watched' && x.rating).sort((a, b) => b.rating - a.rating);
@@ -283,7 +301,7 @@ function renderStats() {
   $('statAverage').textContent = avg; $('progressLabel').textContent = pct + '%'; $('progressBar').style.width = pct + '%';
 }
 function renderAll() {
-  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated();
+  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal();
 }
 
 /* ---------- điều hướng & sự kiện ---------- */
@@ -307,7 +325,7 @@ $('neverBtn').addEventListener('click', () => pick('never'));
 $('librarySearch').addEventListener('input', renderLibrary);
 $('libraryGrid').addEventListener('click', e => {
   const b = e.target.closest('button[data-action]'); if (!b) return;
-  if (b.dataset.action === 'rate') openRating(b.dataset.id); else setStatus(b.dataset.id, b.dataset.action);
+  if (b.dataset.action === 'rate') openRatings([db.items[b.dataset.id]]); else setStatus(b.dataset.id, b.dataset.action);
 });
 $('searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 400); });
 $('searchList').addEventListener('click', e => {
@@ -325,11 +343,16 @@ document.querySelectorAll('[data-bulk]').forEach(b => b.addEventListener('click'
 }));
 $('relDone').addEventListener('click', closeRelated);
 $('relatedModal').addEventListener('click', e => { if (e.target === $('relatedModal')) closeRelated(); });
-$('ratedList').addEventListener('click', e => { const r = e.target.closest('.rated-item'); if (r) openRating(r.dataset.id); });
-$('ratingInput').addEventListener('input', e => $('ratingValue').textContent = e.target.value + '/10');
-$('saveRatingBtn').addEventListener('click', saveRating);
-$('ratingCancel').addEventListener('click', closeRating);
-$('ratingModal').addEventListener('click', e => { if (e.target === $('ratingModal')) closeRating(); });
+$('ratedList').addEventListener('click', e => { const r = e.target.closest('.rated-item'); if (r && db.items[r.dataset.id]) openRatings([db.items[r.dataset.id]]); });
+$('rateList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-score]'); if (!b) return;
+  const it = db.items[b.dataset.id]; if (!it || it.status !== 'watched') return;
+  const n = Number(b.dataset.score);
+  it.rating = it.rating === n ? null : n; // chạm lại đúng điểm đó để bỏ điểm
+  persist();
+});
+$('rateDone').addEventListener('click', closeRatings);
+$('rateModal').addEventListener('click', e => { if (e.target === $('rateModal')) closeRatings(); });
 $('exportBtn').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'soraphine-anime-backup.json'; a.click();
