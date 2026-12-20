@@ -1,0 +1,17 @@
+{
+  "name": "Soraphine Anime Tracker",
+  "short_name": "Anime Tracker",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#12101a",
+  "theme_color": "#171322",
+  "description": "Anime tracker cá nhân của Soraphine",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

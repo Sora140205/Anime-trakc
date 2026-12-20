@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171322">
+  <meta name="description" content="Anime Tracker cá nhân của Soraphine">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Soraphine · Anime Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark">✦</div>
+      <div class="brand-copy"><strong>SORAPHINE</strong><span>ANIME JOURNAL</span></div>
+      <button class="icon-btn" id="refreshBtn" aria-label="Làm mới dữ liệu" title="Làm mới">↻</button>
+    </header>
+
+    <main>
+      <section class="view active" id="view-random">
+        <div class="eyebrow">YOUR NEXT STORY</div>
+        <h1>Hôm nay xem gì?</h1>
+        <p class="subhead">Để vũ trụ chọn một bộ anime cho Soraphine.</p>
+        <div class="random-stage" id="randomStage">
+          <div class="empty-art"><div class="sparkle">✧</div><div class="empty-title">Một câu chuyện<br>đang chờ được tìm thấy</div><div class="empty-sub">Nhấn nút bên dưới để bắt đầu</div></div>
+        </div>
+        <div class="random-actions">
+          <button class="primary-btn" id="randomBtn"><span>✦</span> RANDOM ANIME</button>
+          <div class="small-note" id="randomNote">Mỗi lượt sẽ chọn một anime khác lượt trước.</div>
+        </div>
+        <div class="result-actions hidden" id="resultActions">
+          <button class="secondary-btn" id="unwatchedBtn">＋ Chưa xem</button>
+          <button class="success-btn" id="watchedBtn">✓ Đã xem</button>
+        </div>
+        <div class="rating-panel hidden" id="ratingPanel">
+          <label for="ratingInput">Đánh giá của Soraphine</label>
+          <div class="rating-row"><input id="ratingInput" type="range" min="1" max="10" value="8"><strong id="ratingValue">8/10</strong></div>
+          <button class="save-rating" id="saveRatingBtn">Lưu điểm</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-library">
+        <div class="eyebrow">YOUR COLLECTION</div>
+        <h1>Thư viện</h1>
+        <p class="subhead">Những câu chuyện Soraphine đã lưu lại.</p>
+        <div class="segmented">
+          <button class="segment active" data-filter="unwatched">Chưa xem <b id="unwatchedCount">0</b></button>
+          <button class="segment" data-filter="watched">Đã xem <b id="watchedCount">0</b></button>
+        </div>
+        <div class="search-wrap"><span>⌕</span><input id="librarySearch" placeholder="Tìm trong thư viện..."></div>
+        <div class="anime-grid" id="libraryGrid"></div>
+        <div class="empty-list hidden" id="libraryEmpty">Chưa có anime nào ở đây.<br><span>Hãy random một bộ rồi lưu vào thư viện nhé.</span></div>
+      </section>
+
+      <section class="view" id="view-ratings">
+        <div class="eyebrow">YOUR OPINION</div>
+        <h1>Đánh giá</h1>
+        <p class="subhead">Bảng xếp hạng theo cảm nhận của riêng Soraphine.</p>
+        <div class="rating-summary"><div><span>Đã chấm điểm</span><strong id="ratedTotal">0</strong></div><div><span>Điểm trung bình</span><strong id="averageRating">—</strong></div></div>
+        <div class="rated-list" id="ratedList"></div>
+        <div class="empty-list hidden" id="ratingsEmpty">Chưa có đánh giá nào.<br><span>Đánh dấu đã xem và chấm điểm anime nhé.</span></div>
+      </section>
+
+      <section class="view" id="view-stats">
+        <div class="eyebrow">YOUR ANIME LIFE</div>
+        <h1>Thống kê</h1>
+        <p class="subhead">Một góc nhìn nhỏ về hành trình anime của Soraphine.</p>
+        <div class="stats-grid">
+          <div class="stat-card"><span>Tổng đã lưu</span><strong id="statTotal">0</strong><small>anime</small></div>
+          <div class="stat-card"><span>Đã xem</span><strong id="statWatched">0</strong><small>hoàn thành / đã xem</small></div>
+          <div class="stat-card"><span>Chưa xem</span><strong id="statUnwatched">0</strong><small>trong watchlist</small></div>
+          <div class="stat-card"><span>Điểm trung bình</span><strong id="statAverage">—</strong><small>trên 10</small></div>
+        </div>
+        <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime Soraphine lưu.</p></div>
+        <button class="danger-ghost" id="exportBtn">Xuất bản sao lưu dữ liệu</button>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-view="random"><span>✦</span><small>Random</small></button>
+      <button class="nav-item" data-view="library"><span>▤</span><small>Thư viện</small></button>
+      <button class="nav-item" data-view="ratings"><span>☆</span><small>Đánh giá</small></button>
+      <button class="nav-item" data-view="stats"><span>◷</span><small>Thống kê</small></button>
+    </nav>
+    <div class="toast" id="toast"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
