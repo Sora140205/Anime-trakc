@@ -7,14 +7,16 @@ function persist(){localStorage.setItem(STORE,JSON.stringify(db));renderAll()}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300)}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function titleOf(a){return a.title?.userPreferred||a.title?.english||a.title?.romaji||'Unknown anime'}
-async function gql(query,variables={}){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query,variables})});if(!r.ok)throw new Error('AniList API đang bận ('+r.status+'). Thử lại sau nhé.');const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data}
+async function gql(query,variables={}){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query,variables})});let j={};try{j=await r.json()}catch{}if(j.errors?.length)throw new Error('AniList: '+j.errors[0].message);if(!r.ok)throw new Error('AniList API gặp lỗi HTTP '+r.status+'. Thử lại sau nhé.');if(!j.data)throw new Error('AniList không trả về dữ liệu hợp lệ. Thử lại sau nhé.');return j.data}
 function normalize(a){return {id:a.id,title:titleOf(a),romaji:a.title?.romaji||'',image:a.coverImage?.large||a.coverImage?.extraLarge||'',format:a.format||'UNKNOWN',year:a.seasonYear||a.startDate?.year||'—',episodes:a.episodes??'—',genres:a.genres||[],score:a.averageScore||null,description:(a.description||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#039;/g,"'").slice(0,260)}}
 async function randomAnime(){
  $('randomBtn').disabled=true;$('randomBtn').textContent='ĐANG TÌM ANIME...';
  try{
    // Pick a random page from AniList's popularity-ranked anime catalogue.
-   const info=await gql(`query { Page(page:1,perPage:1){pageInfo{total perPage}} }`);
-   const maxPage=Math.max(1,Math.ceil(info.Page.pageInfo.total/50));
+   // AniList requires Page to include a paginated data field as well as pageInfo.
+   // Its total count can be inaccurate, so stay within the documented 5,000-entry page window.
+   const info=await gql(`query { Page(page:1,perPage:1){pageInfo{hasNextPage} media(type:ANIME){id}} }`);
+   const maxPage=100;
    let chosen=null;
    for(let attempt=0;attempt<5;attempt++){
      const page=Math.floor(Math.random()*maxPage)+1;
