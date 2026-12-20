@@ -1,0 +1,59 @@
+
+name: Build Soraphine Anime Tracker APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare Capacitor
+        run: |
+          mkdir www
+          cp index.html app.js styles.css icon.svg manifest.webmanifest sw.js www/
+
+          npm init -y
+          npm install @capacitor/core@^7 @capacitor/android@^7
+          npm install -D @capacitor/cli@^7
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.soraphine.animetracker",
+            "appName": "Soraphine Anime Tracker",
+            "webDir": "www"
+          }
+          EOF
+
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Soraphine-Anime-Tracker-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
