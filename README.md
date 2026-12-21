@@ -4,7 +4,7 @@
 - **Menu bên trái** (nút ☰ ở góc header): có 5 tab chính, thêm **Yêu thích** và **Cài đặt**. Thanh tab dưới vẫn giữ để bấm nhanh.
 - **Ngôi sao ★ trên bìa ở màn Random**: bấm để thêm bộ đó vào Yêu thích, vẫn ở yên bộ đó rồi mới chọn Chưa xem / Đã xem / Không xem. Yêu thích độc lập với trạng thái.
 - **Tab Yêu thích**: xem lại các bộ đã đánh dấu sao, đổi trạng thái hoặc bỏ sao.
-- **Tab Cài đặt**: để dành, sẽ thêm tùy chọn ở các bản sau.
+- **Tab Cài đặt**: để dành, sẽ thêm tùy chọn ở các bản sau..
 
 ---
 
