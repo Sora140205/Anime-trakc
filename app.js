@@ -573,8 +573,9 @@ async function loadNews(tab = newsTab, force = false) {
   const token = ++newsLoading;
   if (!newsItems.length) $('newsNote').textContent = 'Đang tải tin mới...';
   try {
-    const q = `query($since:FuzzyDateInt){Page(page:1,perPage:30){media(type:ANIME,isAdult:false,format_in:${NEWS_FORMATS},${NEWS_TABS[tab].args}){${NEWS_FIELDS}}}}`;
-    const data = await gql(q, { since: todayInt(-60) });
+    const useSince = NEWS_TABS[tab].args.includes('$since'); // GraphQL không cho khai báo biến mà không dùng
+    const q = `query${useSince ? '($since:FuzzyDateInt)' : ''}{Page(page:1,perPage:30){media(type:ANIME,isAdult:false,format_in:${NEWS_FORMATS},${NEWS_TABS[tab].args}){${NEWS_FIELDS}}}}`;
+    const data = await gql(q, useSince ? { since: todayInt(-60) } : {});
     if (token !== newsLoading) return;
     const items = data.Page.media.filter(m => !m.isAdult).map(normalizeNews);
     newsCache[tab] = { t: Date.now(), items };
