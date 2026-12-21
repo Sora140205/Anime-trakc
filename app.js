@@ -85,8 +85,29 @@ function setItem(a, status) {
   persist();
 }
 function removeItem(id) { delete db.items[id]; persist(); }
+function clearStatus(id) { // bỏ trạng thái nhưng giữ Yêu thích
+  const it = db.items[id]; if (!it) return;
+  if (it.favorite) { delete it.status; delete it.rating; persist(); } else removeItem(id);
+}
+function unfavorite(id) {
+  const it = db.items[id]; if (!it) return;
+  it.favorite = false; delete it.favAt;
+  if (!it.status) delete db.items[id];
+  persist(); toast('Đã bỏ khỏi Yêu thích');
+}
+function toggleFavorite(a) {
+  if (db.items[a.id]?.favorite) { unfavorite(a.id); return; }
+  const old = db.items[a.id] || {};
+  db.items[a.id] = { ...slim(a), ...old, favorite: true, favAt: Date.now() };
+  persist(); toast('Đã thêm vào Yêu thích');
+}
+function updateFavBtn() {
+  const b = $('favBtn'); if (!b || !current) return;
+  const on = !!db.items[current.id]?.favorite;
+  b.classList.toggle('on', on); b.textContent = on ? '★' : '☆';
+}
 function toggleStatus(a, status) {
-  if (statusOf(a.id) === status) removeItem(a.id); else setItem(a, status);
+  if (statusOf(a.id) === status) clearStatus(a.id); else setItem(a, status);
 }
 function setStatus(id, status) { // dùng trong Thư viện
   const it = db.items[id]; if (!it) return;
@@ -139,7 +160,8 @@ async function nextRandom() {
 function showCurrent(a) {
   const saved = statusOf(a.id);
   const savedText = saved === 'unwatched' ? 'Chưa xem' : saved === 'watched' ? 'Đã xem' : 'Không xem';
-  $('randomStage').innerHTML = `<article class="anime-feature"><img src="${esc(a.imageXL || a.image)}" alt="Poster ${esc(a.title)}"><div class="feature-info"><h2>${esc(a.title)}</h2>${a.romaji && a.romaji !== a.title ? `<div class="native-title">${esc(a.romaji)}</div>` : ''}<div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${savedText}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
+  $('randomStage').innerHTML = `<article class="anime-feature"><div class="cover-wrap"><img src="${esc(a.imageXL || a.image)}" alt="Poster ${esc(a.title)}"><button class="fav-btn" id="favBtn" aria-label="Yêu thích">☆</button></div><div class="feature-info"><h2>${esc(a.title)}</h2>${a.romaji && a.romaji !== a.title ? `<div class="native-title">${esc(a.romaji)}</div>` : ''}<div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${savedText}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
+  updateFavBtn();
   $('resultActions').classList.remove('hidden');
   $('randomNote').textContent = 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.';
 }
@@ -292,7 +314,7 @@ function renderRatings() {
   $('ratingsEmpty').classList.toggle('hidden', rated.length !== 0);
 }
 function renderStats() {
-  const all = Object.values(db.items);
+  const all = Object.values(db.items).filter(a => a.status);
   const watched = all.filter(a => a.status === 'watched'), unwatched = all.filter(a => a.status === 'unwatched'), never = all.filter(a => a.status === 'never');
   const rated = watched.filter(a => a.rating);
   const avg = rated.length ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1) : '—';
@@ -302,18 +324,35 @@ function renderStats() {
   $('statUnwatched').textContent = unwatched.length; $('statNever').textContent = never.length;
   $('statAverage').textContent = avg; $('progressLabel').textContent = pct + '%'; $('progressBar').style.width = pct + '%';
 }
+function renderFavorites() {
+  const favs = Object.values(db.items).filter(x => x.favorite).sort((a, b) => (b.favAt || 0) - (a.favAt || 0));
+  $('favCount').textContent = favs.length;
+  $('favList').innerHTML = favs.map(a => `<div class="result-row"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(a.title)}</strong><small>${esc(a.format)} · ${esc(a.year)}${a.status ? '' : ' · Chưa chọn trạng thái'}</small></div><button class="fav-remove" data-unfav="${a.id}" aria-label="Bỏ yêu thích">★</button></div>${statusButtons(a.id)}</div>`).join('');
+  $('favEmpty').classList.toggle('hidden', favs.length !== 0);
+}
 function renderAll() {
-  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal();
+  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); updateFavBtn();
 }
 
 /* ---------- điều hướng & sự kiện ---------- */
 function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
-  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.nav-item, .drawer-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   if (name === 'library') renderLibrary();
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+function openDrawer() { $('drawer').classList.add('open'); $('drawerBackdrop').classList.add('open'); }
+function closeDrawer() { $('drawer').classList.remove('open'); $('drawerBackdrop').classList.remove('open'); }
+document.querySelectorAll('.nav-item, .drawer-item').forEach(b => b.addEventListener('click', () => { switchView(b.dataset.view); closeDrawer(); }));
+$('menuBtn').addEventListener('click', openDrawer);
+$('drawerBackdrop').addEventListener('click', closeDrawer);
+$('randomStage').addEventListener('click', e => { if (e.target.closest('#favBtn') && current) toggleFavorite(current); });
+$('favList').addEventListener('click', e => {
+  const u = e.target.closest('button[data-unfav]');
+  if (u) { unfavorite(u.dataset.unfav); return; }
+  const b = e.target.closest('button[data-st]'); if (!b) return;
+  const it = db.items[b.dataset.id]; if (it) toggleStatus(it, b.dataset.st);
+});
 document.querySelectorAll('.segment').forEach(b => b.addEventListener('click', () => {
   filter = b.dataset.filter;
   document.querySelectorAll('.segment').forEach(x => x.classList.toggle('active', x === b));

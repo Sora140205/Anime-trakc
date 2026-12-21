@@ -13,6 +13,7 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
+      <button class="icon-btn" id="menuBtn" aria-label="Mở menu" title="Menu">☰</button>
       <div class="brand-mark">✦</div>
       <div class="brand-copy"><strong>SORAPHINE</strong><span>ANIME JOURNAL</span></div>
       <button class="icon-btn" id="refreshBtn" aria-label="Random bộ khác" title="Random bộ khác">↻</button>
@@ -82,6 +83,22 @@
         <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime đã xem + chưa xem.</p></div>
         <button class="danger-ghost" id="exportBtn">Xuất bản sao lưu dữ liệu</button>
       </section>
+
+      <section class="view" id="view-favorites">
+        <div class="eyebrow">YOUR TREASURES</div>
+        <h1>Yêu thích</h1>
+        <p class="subhead">Những bộ Soraphine đã đánh dấu ★ lúc random.</p>
+        <div class="search-list" id="favList"></div>
+        <div class="empty-list hidden" id="favEmpty">Chưa có bộ yêu thích nào.<br><span>Bấm ☆ trên bìa ở màn Random để thêm vào đây.</span></div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="eyebrow">PREFERENCES</div>
+        <h1>Cài đặt</h1>
+        <p class="subhead">Chỗ để dành cho các tùy chọn của app.</p>
+        <div class="placeholder-card"><div class="placeholder-ico">⚙</div><strong>Sắp có thêm</strong><p>Các tùy chọn sẽ được thêm ở những bản sau.</p></div>
+        <div class="about-row"><span>Phiên bản app</span><b>v4</b></div>
+      </section>
     </main>
 <nav class="bottom-nav">
   <button class="nav-item active" data-view="random">
@@ -109,6 +126,22 @@
     <small>Thống kê</small>
   </button>
 </nav>
+
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <aside class="drawer" id="drawer" aria-label="Menu">
+      <div class="drawer-head"><div class="brand-mark">✦</div><div class="brand-copy"><strong>SORAPHINE</strong><span>ANIME JOURNAL</span></div></div>
+      <nav class="drawer-list">
+        <button class="drawer-item active" data-view="random"><img src="assets/icons/random.png" alt=""><span>Random</span></button>
+        <button class="drawer-item" data-view="library"><img src="assets/icons/library.png" alt=""><span>Thư viện</span></button>
+        <button class="drawer-item" data-view="search"><img src="assets/icons/search.png" alt=""><span>Tìm kiếm</span></button>
+        <button class="drawer-item" data-view="ratings"><img src="assets/icons/rating.png" alt=""><span>Đánh giá</span></button>
+        <button class="drawer-item" data-view="stats"><img src="assets/icons/stats.png" alt=""><span>Thống kê</span></button>
+        <div class="drawer-sep"></div>
+        <button class="drawer-item" data-view="favorites"><i class="d-ico">★</i><span>Yêu thích</span><b id="favCount">0</b></button>
+        <button class="drawer-item" data-view="settings"><i class="d-ico">⚙</i><span>Cài đặt</span></button>
+      </nav>
+      <div class="drawer-foot">Soraphine Anime Tracker · v4</div>
+    </aside>
 
     <div class="modal" id="relatedModal">
       <div class="sheet">
