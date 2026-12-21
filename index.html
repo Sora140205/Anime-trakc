@@ -96,7 +96,13 @@
         <div class="eyebrow">PREFERENCES</div>
         <h1>Cài đặt</h1>
         <p class="subhead">Chỗ để dành cho các tùy chọn của app.</p>
-        <div class="placeholder-card"><div class="placeholder-ico">⚙</div><strong>Sắp có thêm</strong><p>Các tùy chọn sẽ được thêm ở những bản sau.</p></div>
+        <div class="setting-card">
+          <strong>Gộp các mùa cùng một bộ</strong>
+          <p>Mùa, OVA, movie của cùng một bộ được tính là 1 trong Thư viện và Thống kê, bìa lấy theo mùa đầu tiên. App tự gộp khi có mạng. Bấm nút này nếu muốn chạy lại cho tất cả các bộ đã lưu.</p>
+          <button class="secondary-btn wide-btn" id="regroupBtn">Gộp lại các bộ đã lưu</button>
+          <div class="small-note" id="groupStatus"></div>
+        </div>
+        <div class="placeholder-card"><div class="placeholder-ico">⚙</div><strong>Sắp có thêm</strong><p>Các tùy chọn khác sẽ được thêm ở những bản sau.</p></div>
         <div class="about-row"><span>Phiên bản app</span><b>v4</b></div>
       </section>
     </main>
@@ -155,6 +161,16 @@
         </div>
         <div class="rel-list" id="relList"></div>
         <button class="primary-btn rel-done" id="relDone">XONG · CHẤM ĐIỂM</button>
+      </div>
+    </div>
+
+    <div class="modal" id="franchiseModal">
+      <div class="sheet">
+        <div class="eyebrow">CÙNG MỘT BỘ</div>
+        <h2 id="frTitle">Các phần</h2>
+        <p class="subhead" id="frSub"></p>
+        <div class="rel-list" id="frList"></div>
+        <button class="primary-btn rel-done" id="frDone">XONG</button>
       </div>
     </div>
 
