@@ -562,15 +562,19 @@ function nextEpText(n) {
   const d = new Date(n.nextAt * 1000);
   return `Tập ${n.nextEp} · ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
+function updateNewsNote(tab) {
+  const c = newsCache[tab], d = c ? new Date(c.t) : null;
+  $('newsNote').textContent = NEWS_TABS[tab].note + (d ? ` · Cập nhật ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '');
+}
 async function loadNews(tab = newsTab, force = false) {
   newsTab = tab;
   document.querySelectorAll('.chip-tab').forEach(b => b.classList.toggle('active', b.dataset.news === tab));
-  $('newsNote').textContent = NEWS_TABS[tab].note;
   const cached = newsCache[tab];
   newsItems = cached?.items || [];
-  renderNews();
+  renderNews(); updateNewsNote(tab);
   if (!force && cached && Date.now() - cached.t < NEWS_TTL) return;
-  const token = ++newsLoading;
+  const token = ++newsLoading, btn = $('newsRefresh');
+  btn.disabled = true; btn.textContent = 'Đang làm mới...';
   if (!newsItems.length) $('newsNote').textContent = 'Đang tải tin mới...';
   try {
     const useSince = NEWS_TABS[tab].args.includes('$since'); // GraphQL không cho khai báo biến mà không dùng
@@ -580,9 +584,13 @@ async function loadNews(tab = newsTab, force = false) {
     const items = data.Page.media.filter(m => !m.isAdult).map(normalizeNews);
     newsCache[tab] = { t: Date.now(), items };
     try { localStorage.setItem(NEWS_KEY, JSON.stringify(newsCache)); } catch {}
-    if (newsTab === tab) { newsItems = items; $('newsNote').textContent = NEWS_TABS[tab].note; renderNews(); }
+    if (newsTab === tab) { newsItems = items; renderNews(); updateNewsNote(tab); }
+    if (force) toast(items.length ? 'Đã cập nhật tin mới' : 'Chưa có tin nào ở mục này');
   } catch (e) {
     if (token === newsLoading && newsTab === tab) $('newsNote').textContent = (newsItems.length ? 'Không cập nhật được, đang hiện tin cũ. ' : '') + (e.message || 'Không tải được tin.');
+    if (force && token === newsLoading) toast('Không làm mới được');
+  } finally {
+    if (token === newsLoading) { btn.disabled = false; btn.textContent = '↻ Làm mới'; }
   }
 }
 function renderNews() {
