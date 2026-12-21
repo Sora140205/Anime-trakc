@@ -34,6 +34,11 @@ jobs:
 
           mkdir -p assets
           cp app-icon.png assets/icon-only.png
+          cp app-icon.png assets/icon-foreground.png
+
+          npm install sharp
+
+          node -e "require('sharp')({create:{width:1024,height:1024,channels:4,background:'#6B3FA0'}}).png().toFile('assets/icon-background.png')"
 
           cat > capacitor.config.json <<'EOF'
           {
@@ -45,16 +50,54 @@ jobs:
 
           npx cap add android
           npx capacitor-assets generate --android
+          ls -R android/app/src/main/res/mipmap*
           npx cap sync android
+          echo "===== ANDROID MANIFEST ====="
+          cat android/app/src/main/AndroidManifest.xml
+          echo "===== APP BUILD GRADLE ====="
+          cat android/app/build.gradle
+
+      - name: Configure APK signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+
+          cat >> android/app/build.gradle <<'EOF'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("release.keystore")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEYSTORE_PASSWORD")
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          EOF
+
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
 
       - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Soraphine-Anime-Tracker-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
