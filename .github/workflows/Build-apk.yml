@@ -45,6 +45,7 @@ jobs:
 
           npx cap add android
           npx capacitor-assets generate --android
+          ls -R android/app/src/main/res/mipmap*
           npx cap sync android
 
       - name: Configure APK signing
