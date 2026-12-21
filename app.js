@@ -1,9 +1,8 @@
-
-/* Soraphine Anime Tracker v4 */
+/* Soraphine Anime Tracker v3 */
 const API = 'https://graphql.anilist.co';
-const STORE = 'soraphine-anime-tracker-v1';
-const QUEUE_KEY = 'soraphine-random-queue-v3';
-const MEDIA_FIELDS = 'id title{romaji english userPreferred} coverImage{large extraLarge} format seasonYear startDate{year} episodes genres averageScore';
+const STORE = 'soraphine-anime-tracker-v1';      // giữ nguyên key để không mất dữ liệu cũ
+const QUEUE_KEY = 'soraphine-random-queue-v3';   // hàng đợi random tải trước
+const MEDIA_FIELDS = 'id title{romaji english userPreferred} coverImage{large extraLarge} format seasonYear startDate{year month day} episodes genres averageScore';
 const STATUS_TEXT = {
   watched: 'Đã thêm vào Đã xem',
   unwatched: 'Đã lưu vào Chưa xem',
@@ -22,22 +21,23 @@ function readJSON(key, fallback) {
 }
 let db = readJSON(STORE, { items: {}, lastRandom: null });
 db.items = db.items || {};
+db.franchises = db.franchises || {};
 let queue = readJSON(QUEUE_KEY, []);
 if (!Array.isArray(queue)) queue = [];
 
-let current = null;
-let filter = 'unwatched';
-let busy = false;
-let locked = false;
-let filling = null;
-let relState = null;
-let rateState = null;
+let current = null;          // anime đang hiện ở tab Random
+let filter = 'unwatched';    // tab đang chọn trong Thư viện
+let busy = false;            // đang random
+let locked = false;          // đang xử lý sau khi bấm trạng thái
+let filling = null;          // promise tải thêm hàng đợi
+let relState = null;         // popup nhiều mùa đang mở
+let rateState = null;        // popup chấm điểm đang mở
 let searchResults = [], searchTimer = null, searchSeq = 0;
 
 /* ---------- tiện ích ---------- */
 function saveDb() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch {} }
 function saveQueue() { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue)); } catch {} }
-function persist() { saveDb(); renderAll(); }
+function persist() { pruneFranchises(); saveDb(); renderAll(); scheduleGrouping(); }
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2300);
@@ -50,17 +50,18 @@ function shuffle(a) {
   return a;
 }
 function titleOf(a) { return a.title?.userPreferred || a.title?.english || a.title?.romaji || 'Unknown anime'; }
+function dateKey(d) { return d?.year ? d.year * 10000 + (d.month || 1) * 100 + (d.day || 1) : 99999999; }
 function normalize(a) {
   return {
     id: a.id, title: titleOf(a), romaji: a.title?.romaji || '',
     image: a.coverImage?.large || a.coverImage?.extraLarge || '',
     imageXL: a.coverImage?.extraLarge || a.coverImage?.large || '',
-    format: a.format || 'UNKNOWN', year: a.seasonYear || a.startDate?.year || '—',
+    format: a.format || 'UNKNOWN', year: a.seasonYear || a.startDate?.year || '—', startKey: dateKey(a.startDate),
     episodes: a.episodes ?? '—', genres: a.genres || [], score: a.averageScore || null
   };
 }
 function slim(a) {
-  return { id: a.id, title: a.title, romaji: a.romaji, image: a.image, format: a.format, year: a.year, episodes: a.episodes, genres: a.genres || [], score: a.score || null };
+  return { id: a.id, title: a.title, romaji: a.romaji, image: a.image, format: a.format, year: a.year, startKey: a.startKey, episodes: a.episodes, genres: a.genres || [], score: a.score || null };
 }
 function statusOf(id) { return db.items[id]?.status || null; }
 function isExcluded(id) { const s = statusOf(id); return s === 'watched' || s === 'never'; }
@@ -86,7 +87,7 @@ function setItem(a, status) {
   persist();
 }
 function removeItem(id) { delete db.items[id]; persist(); }
-function clearStatus(id) {
+function clearStatus(id) { // bỏ trạng thái nhưng giữ Yêu thích
   const it = db.items[id]; if (!it) return;
   if (it.favorite) { delete it.status; delete it.rating; persist(); } else removeItem(id);
 }
@@ -110,7 +111,7 @@ function updateFavBtn() {
 function toggleStatus(a, status) {
   if (statusOf(a.id) === status) clearStatus(a.id); else setItem(a, status);
 }
-function setStatus(id, status) {
+function setStatus(id, status) { // dùng trong Thư viện
   const it = db.items[id]; if (!it) return;
   it.status = status;
   if (status !== 'watched') it.rating = null;
@@ -118,14 +119,14 @@ function setStatus(id, status) {
   toast(status === 'watched' ? 'Đã chuyển sang Đã xem' : status === 'never' ? 'Đã chuyển sang Không xem' : 'Đã chuyển sang Chưa xem');
 }
 
-/* ---------- random ---------- */
+/* ---------- random (có hàng đợi tải trước) ---------- */
 function preloadImages() { queue.slice(0, 3).forEach(a => { const src = a.imageXL || a.image; if (src) { const i = new Image(); i.src = src; } }); }
 function refill(minimum = 50) {
   if (filling) return filling;
   filling = (async () => {
     try {
       for (let i = 0; i < 3 && queue.length < minimum; i++) {
-        const page = Math.floor(Math.random() * 100) + 1;
+        const page = Math.floor(Math.random() * 100) + 1; // 100 trang x 50 = top 5.000 phổ biến
         const data = await gql(`query($page:Int){Page(page:$page,perPage:50){media(type:ANIME,sort:POPULARITY_DESC,isAdult:false){${MEDIA_FIELDS}}}}`, { page });
         const have = new Set(queue.map(a => a.id));
         const batch = shuffle(data.Page.media.map(normalize)).filter(a => !isExcluded(a.id) && !have.has(a.id));
@@ -176,6 +177,7 @@ async function pick(status) {
   setItem(a, status);
   toast(STATUS_TEXT[status]);
   if (status === 'watched') {
+    // Chỉ khi chọn "Đã xem": hỏi các mùa liên quan, rồi chấm điểm
     let rateList = [a];
     try {
       $('randomNote').textContent = 'Đang kiểm tra các mùa / phần liên quan...';
@@ -185,7 +187,8 @@ async function pick(status) {
         await openRelated(a, rel);
         rateList = [a, ...rel.filter(r => statusOf(r.id) === 'watched' && !before.has(r.id))];
       }
-    } catch {}
+      groupFrom(a, rel);
+    } catch { /* lỗi mạng: bỏ qua pop-up mùa */ }
     await openRatings(rateList, true);
   }
   locked = false; setActionsDisabled(false);
@@ -194,7 +197,44 @@ async function pick(status) {
 }
 
 /* ---------- các mùa / OVA / spin-off ---------- */
-const RELATED_QUERY = `query($ids:[Int]){Page(page:1,perPage:50){media(id_in:$ids,type:ANIME){id relations{edges{relationType(version:2) node{id type format status isAdult title{romaji english userPreferred} coverImage{large} seasonYear startDate{year} episodes}}}}}}`;
+const NODE_FIELDS = 'id type format status isAdult title{romaji english userPreferred} coverImage{large extraLarge} seasonYear startDate{year month day} episodes';
+const RELATED_QUERY = `query($ids:[Int]){Page(page:1,perPage:50){media(id_in:$ids,type:ANIME){${NODE_FIELDS} relations{edges{relationType(version:2) node{${NODE_FIELDS}}}}}}}`;
+
+/* Đi theo các liên kết (mùa, OVA, movie, spin-off) của AniList, nhiều bộ cùng lúc */
+async function crawl(seeds, maxDepth = 4, maxNodes = 400) {
+  const info = new Map(), adj = new Map(), visited = new Set(seeds);
+  const link = (a, b) => {
+    if (!adj.has(a)) adj.set(a, new Set()); if (!adj.has(b)) adj.set(b, new Set());
+    adj.get(a).add(b); adj.get(b).add(a);
+  };
+  let frontier = [...seeds];
+  for (let d = 0; d < maxDepth && frontier.length && info.size < maxNodes; d++) {
+    const next = [];
+    for (let i = 0; i < frontier.length; i += 50) {
+      const data = await gql(RELATED_QUERY, { ids: frontier.slice(i, i + 50) });
+      for (const m of data.Page.media) {
+        if (!info.has(m.id)) info.set(m.id, { ...normalize(m), upcoming: m.status === 'NOT_YET_RELEASED' });
+        for (const e of (m.relations?.edges || [])) {
+          const n = e.node;
+          if (!REL_FOLLOW.has(e.relationType) || !n || n.type !== 'ANIME' || n.isAdult || n.format === 'MUSIC') continue;
+          link(m.id, n.id);
+          if (!info.has(n.id)) info.set(n.id, { ...normalize(n), rel: e.relationType, upcoming: n.status === 'NOT_YET_RELEASED' });
+          if (!visited.has(n.id)) { visited.add(n.id); next.push(n.id); }
+        }
+      }
+    }
+    frontier = next;
+  }
+  return { info, adj };
+}
+function componentOf(start, adj) {
+  const comp = new Set(), stack = [start];
+  while (stack.length) {
+    const x = stack.pop(); if (comp.has(x)) continue;
+    comp.add(x); for (const y of (adj.get(x) || [])) if (!comp.has(y)) stack.push(y);
+  }
+  return comp;
+}
 const relCache = new Map();
 function getRelated(id) {
   if (!relCache.has(id)) {
@@ -204,25 +244,88 @@ function getRelated(id) {
   return relCache.get(id);
 }
 async function fetchRelated(rootId) {
-  const found = new Map(), visited = new Set([rootId]);
-  let frontier = [rootId];
-  for (let depth = 0; depth < 4 && frontier.length && found.size < 30; depth++) {
-    const data = await gql(RELATED_QUERY, { ids: frontier });
-    const next = [];
-    for (const m of data.Page.media) {
-      for (const e of (m.relations?.edges || [])) {
-        const n = e.node;
-        if (!REL_FOLLOW.has(e.relationType) || !n || n.type !== 'ANIME' || n.isAdult || n.format === 'MUSIC' || visited.has(n.id)) continue;
-        visited.add(n.id);
-        found.set(n.id, { ...normalize(n), rel: e.relationType, upcoming: n.status === 'NOT_YET_RELEASED' });
-        next.push(n.id);
-      }
-    }
-    frontier = next.slice(0, 50);
-  }
-  const y = a => (typeof a.year === 'number' ? a.year : 9999);
-  return [...found.values()].sort((a, b) => y(a) - y(b) || a.id - b.id);
+  const { info, adj } = await crawl([rootId], 4, 31);
+  const comp = componentOf(rootId, adj);
+  comp.delete(rootId);
+  return [...comp].map(id => info.get(id)).filter(Boolean)
+    .sort((a, b) => (a.startKey ?? 99999999) - (b.startKey ?? 99999999) || a.id - b.id);
 }
+
+/* ---------- gộp các mùa thành một "bộ" ---------- */
+function fkey(it) { return String(it.franchise || it.id); }
+function yearKey(a) { return typeof a.year === 'number' ? a.year * 10000 + 101 : 99999999; }
+function seqKey(a) { return a.startKey ?? yearKey(a); }
+function bySeq(a, b) { return seqKey(a) - seqKey(b) || a.id - b.id; }
+function fromDb(id) { const it = db.items[id]; return it ? { id: it.id, title: it.title, romaji: it.romaji, image: it.image, format: it.format, year: it.year, startKey: it.startKey } : null; }
+function pickRoot(c) { // mùa đầu tiên (ưu tiên TV) làm gốc: bìa và tên của cả bộ
+  const tv = c.filter(n => n.format === 'TV' || n.format === 'TV_SHORT');
+  return (tv.length ? tv : c).reduce((b, n) => seqKey(n) < seqKey(b) || (seqKey(n) === seqKey(b) && n.id < b.id) ? n : b);
+}
+function applyComponent(compIds, info) {
+  const nodes = [...compIds].map(id => info.get(id) || fromDb(id)).filter(Boolean);
+  const oldGroups = new Set();
+  for (const id of compIds) { const f = db.items[id]?.franchise; if (f) oldGroups.add(String(f)); }
+  const cand = [...nodes];
+  for (const g of oldGroups) if (db.franchises[g]) cand.push(db.franchises[g]);
+  if (!cand.length) return;
+  const root = pickRoot(cand), gid = String(root.id);
+  db.franchises[gid] = { id: root.id, title: root.title, romaji: root.romaji || '', image: root.image, format: root.format, year: root.year, startKey: root.startKey };
+  for (const it of Object.values(db.items)) {
+    if (compIds.has(it.id) || oldGroups.has(String(it.franchise))) it.franchise = gid;
+  }
+  for (const g of oldGroups) if (g !== gid) delete db.franchises[g];
+}
+function pruneFranchises() {
+  const used = new Set(Object.values(db.items).map(it => String(it.franchise)));
+  for (const g of Object.keys(db.franchises)) if (!used.has(g)) delete db.franchises[g];
+}
+function groupFrom(a, rel) { // dùng ngay dữ liệu pop-up vừa tải
+  applyComponent(new Set([a.id, ...rel.map(r => r.id)]), new Map([[a.id, a], ...rel.map(r => [r.id, r])]));
+  persist();
+}
+let grouping = false, groupTimer = null, groupFailAt = 0;
+function needsGrouping() { return Object.values(db.items).some(it => !it.franchise); }
+function scheduleGrouping() {
+  if (groupTimer || grouping || !needsGrouping() || Date.now() - groupFailAt < 60000) return;
+  groupTimer = setTimeout(() => { groupTimer = null; groupPending(); }, 2000);
+}
+async function groupIds(ids) {
+  grouping = true;
+  try {
+    const { info, adj } = await crawl(ids);
+    const seen = new Set(); let comps = 0;
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      const comp = componentOf(id, adj); comp.add(id);
+      comp.forEach(x => seen.add(x));
+      applyComponent(comp, info); comps++;
+    }
+    pruneFranchises(); saveDb(); renderAll();
+    return comps;
+  } finally { grouping = false; }
+}
+async function groupPending() {
+  const ids = Object.values(db.items).filter(it => !it.franchise).map(it => it.id);
+  if (!ids.length || grouping) return;
+  try {
+    const comps = await groupIds(ids);
+    if (ids.length >= 2 && comps < ids.length) toast(`Đã gộp ${ids.length} phần thành ${comps} bộ`);
+  } catch { groupFailAt = Date.now(); }
+}
+async function regroupAll() {
+  const btn = $('regroupBtn'), st = $('groupStatus');
+  const ids = Object.values(db.items).map(it => it.id);
+  if (!ids.length) { st.textContent = 'Chưa có bộ nào để gộp.'; return; }
+  if (grouping) { st.textContent = 'Đang gộp, đợi một chút...'; return; }
+  btn.disabled = true; st.textContent = 'Đang gộp... (cần mạng)';
+  try {
+    await groupIds(ids);
+    const n = new Set(Object.values(db.items).map(fkey)).size;
+    st.textContent = `Xong: ${ids.length} phần nằm trong ${n} bộ.`;
+  } catch (e) { st.textContent = e.message || 'Không gộp được, thử lại sau.'; }
+  finally { btn.disabled = false; }
+}
+
 function openRelated(origin, rel) {
   return new Promise(resolve => {
     relState = { origin, rel, resolve };
@@ -248,34 +351,56 @@ function renderRelated() {
 }
 
 /* ---------- Thư viện ---------- */
+function groupsByStatus(status) {
+  const map = new Map();
+  for (const it of Object.values(db.items)) {
+    if (it.status !== status) continue;
+    const k = fkey(it); if (!map.has(k)) map.set(k, []); map.get(k).push(it);
+  }
+  return [...map.entries()].map(([key, members]) => {
+    members.sort(bySeq);
+    return { key, members, head: db.franchises[key] || members[0] };
+  });
+}
+function avgOf(list) { const r = list.filter(x => x.rating); return r.length ? r.reduce((s, x) => s + x.rating, 0) / r.length : null; }
+function fmtAvg(v) { return Number.isInteger(v) ? String(v) : v.toFixed(1); }
 function renderLibrary() {
-  const all = Object.values(db.items);
   const q = $('librarySearch').value.toLowerCase();
-  const items = all.filter(x => x.status === filter).filter(x => (x.title + ' ' + (x.romaji || '')).toLowerCase().includes(q));
-  $('unwatchedCount').textContent = all.filter(x => x.status === 'unwatched').length;
-  $('watchedCount').textContent = all.filter(x => x.status === 'watched').length;
-  $('neverCount').textContent = all.filter(x => x.status === 'never').length;
-
+  ['unwatched', 'watched', 'never'].forEach(s => { $(s + 'Count').textContent = groupsByStatus(s).length; });
+  const groups = groupsByStatus(filter).filter(g => (g.head.title + ' ' + (g.head.romaji || '') + ' ' + g.members.map(m => m.title).join(' ')).toLowerCase().includes(q));
   const actions = a => {
     if (a.status === 'unwatched') return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button class="mark-never" data-action="never" data-id="${a.id}">⊘ Không xem</button>`;
     if (a.status === 'watched') return `<button data-action="unwatched" data-id="${a.id}">↶ Chưa xem</button><button class="rate-btn" data-action="rate" data-id="${a.id}">★ Chấm điểm</button>`;
     return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button data-action="unwatched" data-id="${a.id}">↶ Chưa xem</button>`;
   };
+  $('libraryGrid').innerHTML = groups.map(g => {
+    const h = g.head, multi = g.members.length > 1, avg = avgOf(g.members);
+    const act = multi ? `<button class="mark-more" data-action="open" data-fk="${esc(g.key)}">▾ Xem ${g.members.length} phần</button>` : actions(g.members[0]);
+    const fm = g.members[0], favAny = g.members.some(x => x.favorite);
+    const favBtn = `<button class="fav-btn${favAny ? ' on' : ''}" ${multi ? `data-fav-fk="${esc(g.key)}"` : `data-fav-id="${fm.id}"`} aria-label="Yêu thích">${favAny ? '★' : '☆'}</button>`;
+    return `<article class="anime-card"><div class="cover-wrap"><img src="${esc(h.image)}" alt="" loading="lazy">${favBtn}</div><div class="anime-card-body"><h3>${esc(h.title)}</h3><p>${esc(h.format)} · ${esc(h.year)}${multi ? ' · ' + g.members.length + ' phần' : ''}</p>${!multi && g.members[0].id !== h.id ? `<p class="card-sub">${esc(g.members[0].title)}</p>` : ''}<div class="card-actions">${act}</div>${avg !== null ? `<p style="margin-top:8px;color:#c4a6ff">★ ${fmtAvg(avg)}/10</p>` : ''}</div></article>`;
+  }).join('');
+  $('libraryEmpty').classList.toggle('hidden', groups.length !== 0);
+}
 
-  $('libraryGrid').innerHTML = items.map(a => `<article class="anime-card">
-    <div class="cover-wrap">
-      <img src="${esc(a.image)}" alt="" loading="lazy">
-      <button class="fav-btn ${a.favorite ? 'on' : ''}" data-fav-id="${a.id}" aria-label="Yêu thích">${a.favorite ? '★' : '☆'}</button>
-    </div>
-    <div class="anime-card-body">
-      <h3>${esc(a.title)}</h3>
-      <p>${esc(a.format)} · ${esc(a.year)}</p>
-      <div class="card-actions">${actions(a)}</div>
-      ${a.rating ? `<p style="margin-top:8px;color:#c4a6ff">★ ${a.rating}/10</p>` : ''}
-    </div>
-  </article>`).join('');
-
-  $('libraryEmpty').classList.toggle('hidden', items.length !== 0);
+/* ---------- xem các phần của một bộ ---------- */
+let frKey = null;
+function membersOf(fk) { return Object.values(db.items).filter(it => fkey(it) === fk).sort(bySeq); }
+function openFranchise(fk) {
+  frKey = fk; renderFranchise();
+  if (!frKey) return;
+  $('franchiseModal').classList.add('open');
+  $('franchiseModal').querySelector('.sheet').scrollTop = 0;
+}
+function closeFranchise() { $('franchiseModal').classList.remove('open'); frKey = null; }
+function renderFranchise() {
+  if (!frKey) return;
+  const ms = membersOf(frKey);
+  if (!ms.length) { closeFranchise(); return; }
+  const head = db.franchises[frKey] || ms[0];
+  $('frTitle').textContent = head.title;
+  $('frSub').textContent = `${ms.length} phần đã lưu trong bộ này. Chạm vào trạng thái để đổi.`;
+  $('frList').innerHTML = ms.map(a => `<div class="rel-item"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(a.title)}</strong><small>${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập</small></div><div class="row-actions">${a.status === 'watched' ? `<button class="rate-mini" data-rate="${a.id}">${a.rating ? '★ ' + a.rating + '/10' : '☆ Chấm'}</button>` : ''}<button class="fav-remove" data-fav-id="${a.id}" aria-label="Yêu thích">${a.favorite ? '★' : '☆'}</button></div></div>${statusButtons(a.id)}</div>`).join('');
 }
 
 /* ---------- Tìm kiếm ---------- */
@@ -333,29 +458,37 @@ function renderRateModal() {
     return `<div class="rate-item"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(a.title)}</strong><small>${esc(a.format)} · ${esc(a.year)}</small></div></div><div class="score-row">${chips}</div></div>`;
   }).join('');
 }
+function ratedGroups() {
+  const map = new Map();
+  for (const it of Object.values(db.items)) {
+    if (it.status !== 'watched' || !it.rating) continue;
+    const k = fkey(it); if (!map.has(k)) map.set(k, []); map.get(k).push(it);
+  }
+  return [...map.entries()].map(([key, members]) => ({ key, members: members.sort(bySeq), head: db.franchises[key] || members[0], avg: avgOf(members) }))
+    .sort((a, b) => b.avg - a.avg);
+}
 function renderRatings() {
-  const rated = Object.values(db.items).filter(x => x.status === 'watched' && x.rating).sort((a, b) => b.rating - a.rating);
-  $('ratedTotal').textContent = rated.length;
-  $('averageRating').textContent = rated.length ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1) : '—';
-  $('ratedList').innerHTML = rated.map(a => `<div class="rated-item" data-id="${a.id}"><img src="${esc(a.image)}" alt=""><div><strong>${esc(a.title)}</strong><small>${esc(a.format)} · ${esc(a.year)}</small></div><b>${a.rating}/10</b></div>`).join('');
-  $('ratingsEmpty').classList.toggle('hidden', rated.length !== 0);
+  const gs = ratedGroups();
+  $('ratedTotal').textContent = gs.length;
+  $('averageRating').textContent = gs.length ? (gs.reduce((s, g) => s + g.avg, 0) / gs.length).toFixed(1) : '—';
+  $('ratedList').innerHTML = gs.map(g => `<div class="rated-item" data-fk="${esc(g.key)}"><img src="${esc(g.head.image)}" alt=""><div><strong>${esc(g.head.title)}</strong><small>${esc(g.head.format)} · ${esc(g.head.year)}${g.members.length > 1 ? ' · ' + g.members.length + ' phần đã chấm' : ''}</small></div><b>${fmtAvg(g.avg)}/10</b></div>`).join('');
+  $('ratingsEmpty').classList.toggle('hidden', gs.length !== 0);
 }
 function renderStats() {
   const all = Object.values(db.items).filter(a => a.status);
-  const watched = all.filter(a => a.status === 'watched'), unwatched = all.filter(a => a.status === 'unwatched'), never = all.filter(a => a.status === 'never');
-  const rated = watched.filter(a => a.rating);
-  const avg = rated.length ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1) : '—';
-  const base = watched.length + unwatched.length;
-  const pct = base ? Math.round(watched.length / base * 100) : 0;
-  $('statTotal').textContent = all.length; $('statWatched').textContent = watched.length;
-  $('statUnwatched').textContent = unwatched.length; $('statNever').textContent = never.length;
+  const count = s => new Set(all.filter(a => a.status === s).map(fkey)).size;
+  const watched = count('watched'), unwatched = count('unwatched'), never = count('never');
+  const gs = ratedGroups();
+  const avg = gs.length ? (gs.reduce((s, g) => s + g.avg, 0) / gs.length).toFixed(1) : '—';
+  const base = watched + unwatched;
+  const pct = base ? Math.min(100, Math.round(watched / base * 100)) : 0;
+  $('statTotal').textContent = new Set(all.map(fkey)).size; $('statWatched').textContent = watched;
+  $('statUnwatched').textContent = unwatched; $('statNever').textContent = never;
   $('statAverage').textContent = avg; $('progressLabel').textContent = pct + '%'; $('progressBar').style.width = pct + '%';
 }
-
-/* ---------- Yêu thích ---------- */
 function favoriteStatusButtons(id) {
   const st = statusOf(id);
-  return `<div class="status-btns">
+  return `<div class="status-btns fav-two">
     <button class="st-btn unwatched${st === 'unwatched' ? ' active' : ''}" data-id="${id}" data-st="unwatched">Chưa xem</button>
     <button class="st-btn watched${st === 'watched' ? ' active' : ''}" data-id="${id}" data-st="watched">Đã xem</button>
   </div>`;
@@ -363,21 +496,11 @@ function favoriteStatusButtons(id) {
 function renderFavorites() {
   const favs = Object.values(db.items).filter(x => x.favorite).sort((a, b) => (b.favAt || 0) - (a.favAt || 0));
   $('favCount').textContent = favs.length;
-  $('favList').innerHTML = favs.map(a => `<div class="result-row">
-    <div class="result-top">
-      <img src="${esc(a.image)}" alt="" loading="lazy">
-      <div>
-        <strong>${esc(a.title)}</strong>
-        <small>${esc(a.format)} · ${esc(a.year)}</small>
-      </div>
-      <button class="fav-remove" data-unfav="${a.id}" aria-label="Bỏ yêu thích">★</button>
-    </div>
-    ${favoriteStatusButtons(a.id)}
-  </div>`).join('');
+  $('favList').innerHTML = favs.map(a => `<div class="result-row"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(a.title)}</strong><small>${esc(a.format)} · ${esc(a.year)}</small></div><button class="fav-remove" data-unfav="${a.id}" aria-label="Bỏ yêu thích">★</button></div>${favoriteStatusButtons(a.id)}</div>`).join('');
   $('favEmpty').classList.toggle('hidden', favs.length !== 0);
 }
 function renderAll() {
-  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); updateFavBtn();
+  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); updateFavBtn();
 }
 
 /* ---------- điều hướng & sự kiện ---------- */
@@ -392,119 +515,87 @@ function closeDrawer() { $('drawer').classList.remove('open'); $('drawerBackdrop
 document.querySelectorAll('.nav-item, .drawer-item').forEach(b => b.addEventListener('click', () => { switchView(b.dataset.view); closeDrawer(); }));
 $('menuBtn').addEventListener('click', openDrawer);
 $('drawerBackdrop').addEventListener('click', closeDrawer);
-
-$('randomStage').addEventListener('click', e => {
-  if (e.target.closest('#favBtn') && current) toggleFavorite(current);
-});
-
+$('randomStage').addEventListener('click', e => { if (e.target.closest('#favBtn') && current) toggleFavorite(current); });
 $('favList').addEventListener('click', e => {
   const u = e.target.closest('button[data-unfav]');
   if (u) { unfavorite(u.dataset.unfav); return; }
-  const b = e.target.closest('button[data-st]');
-  if (!b) return;
-  const it = db.items[b.dataset.id];
-  if (it) toggleStatus(it, b.dataset.st);
+  const b = e.target.closest('button[data-st]'); if (!b) return;
+  const it = db.items[b.dataset.id]; if (it) toggleStatus(it, b.dataset.st);
 });
-
 document.querySelectorAll('.segment').forEach(b => b.addEventListener('click', () => {
   filter = b.dataset.filter;
   document.querySelectorAll('.segment').forEach(x => x.classList.toggle('active', x === b));
   renderLibrary();
 }));
-
 $('randomBtn').addEventListener('click', nextRandom);
 $('refreshBtn').addEventListener('click', () => { switchView('random'); nextRandom(); });
 $('watchedBtn').addEventListener('click', () => pick('watched'));
 $('unwatchedBtn').addEventListener('click', () => pick('unwatched'));
 $('neverBtn').addEventListener('click', () => pick('never'));
 $('librarySearch').addEventListener('input', renderLibrary);
-
 $('libraryGrid').addEventListener('click', e => {
-  const fav = e.target.closest('button[data-fav-id]');
+  const fav = e.target.closest('button[data-fav-id], button[data-fav-fk]');
   if (fav) {
-    const a = db.items[fav.dataset.favId];
-    if (a) toggleFavorite(a);
+    if (fav.dataset.favFk) openFranchise(fav.dataset.favFk);               // thẻ nhiều phần: mở danh sách để chọn ★ từng phần
+    else { const a = db.items[fav.dataset.favId]; if (a) toggleFavorite(a); }
     return;
   }
-
-  const b = e.target.closest('button[data-action]');
-  if (!b) return;
-  if (b.dataset.action === 'rate') openRatings([db.items[b.dataset.id]]);
+  const b = e.target.closest('button[data-action]'); if (!b) return;
+  if (b.dataset.action === 'open') openFranchise(b.dataset.fk);
+  else if (b.dataset.action === 'rate') openRatings([db.items[b.dataset.id]]);
   else setStatus(b.dataset.id, b.dataset.action);
 });
-
-$('searchInput').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(runSearch, 400);
-});
-
+$('searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 400); });
 $('searchList').addEventListener('click', e => {
   const fav = e.target.closest('button[data-fav-id]');
-  if (fav) {
-    const a = searchResults.find(x => String(x.id) === fav.dataset.favId);
-    if (a) toggleFavorite(a);
-    return;
-  }
-
-  const b = e.target.closest('button[data-st]');
-  if (!b) return;
-  const a = searchResults.find(x => String(x.id) === b.dataset.id);
-  if (a) toggleStatus(a, b.dataset.st);
+  if (fav) { const a = searchResults.find(x => String(x.id) === fav.dataset.favId); if (a) toggleFavorite(a); return; }
+  const b = e.target.closest('button[data-st]'); if (!b) return;
+  const a = searchResults.find(x => String(x.id) === b.dataset.id); if (a) toggleStatus(a, b.dataset.st);
 });
-
 $('relList').addEventListener('click', e => {
-  const b = e.target.closest('button[data-st]');
-  if (!b || !relState) return;
-  const a = relState.rel.find(x => String(x.id) === b.dataset.id);
-  if (a) toggleStatus(a, b.dataset.st);
+  const b = e.target.closest('button[data-st]'); if (!b || !relState) return;
+  const a = relState.rel.find(x => String(x.id) === b.dataset.id); if (a) toggleStatus(a, b.dataset.st);
 });
-
 document.querySelectorAll('[data-bulk]').forEach(b => b.addEventListener('click', () => {
   if (!relState) return;
-  relState.rel.forEach(a => {
-    const old = db.items[a.id] || {};
-    db.items[a.id] = { ...slim(a), ...old, status: b.dataset.bulk, rating: b.dataset.bulk === 'watched' ? (old.rating || null) : null };
-  });
+  relState.rel.forEach(a => { const old = db.items[a.id] || {}; db.items[a.id] = { ...slim(a), ...old, status: b.dataset.bulk, rating: b.dataset.bulk === 'watched' ? (old.rating || null) : null }; });
   persist();
 }));
-
 $('relDone').addEventListener('click', closeRelated);
 $('relatedModal').addEventListener('click', e => { if (e.target === $('relatedModal')) closeRelated(); });
-
 $('ratedList').addEventListener('click', e => {
-  const r = e.target.closest('.rated-item');
-  if (r && db.items[r.dataset.id]) openRatings([db.items[r.dataset.id]]);
+  const r = e.target.closest('.rated-item'); if (!r) return;
+  const g = ratedGroups().find(x => x.key === r.dataset.fk); if (g) openRatings(g.members);
 });
-
+$('frList').addEventListener('click', e => {
+  const fv = e.target.closest('button[data-fav-id]');
+  if (fv) { const f = db.items[fv.dataset.favId]; if (f) toggleFavorite(f); return; }
+  const rt = e.target.closest('button[data-rate]');
+  if (rt) { if (db.items[rt.dataset.rate]) openRatings([db.items[rt.dataset.rate]]); return; }
+  const b = e.target.closest('button[data-st]'); if (!b) return;
+  const it = db.items[b.dataset.id]; if (it) toggleStatus(it, b.dataset.st);
+});
+$('frDone').addEventListener('click', closeFranchise);
+$('franchiseModal').addEventListener('click', e => { if (e.target === $('franchiseModal')) closeFranchise(); });
+$('regroupBtn').addEventListener('click', regroupAll);
 $('rateList').addEventListener('click', e => {
-  const b = e.target.closest('button[data-score]');
-  if (!b) return;
-  const it = db.items[b.dataset.id];
-  if (!it || it.status !== 'watched') return;
+  const b = e.target.closest('button[data-score]'); if (!b) return;
+  const it = db.items[b.dataset.id]; if (!it || it.status !== 'watched') return;
   const n = Number(b.dataset.score);
-  it.rating = it.rating === n ? null : n;
+  it.rating = it.rating === n ? null : n; // chạm lại đúng điểm đó để bỏ điểm
   persist();
 });
-
 $('rateDone').addEventListener('click', closeRatings);
 $('rateModal').addEventListener('click', e => { if (e.target === $('rateModal')) closeRatings(); });
-
 $('exportBtn').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'soraphine-anime-backup.json';
-  a.click();
-  URL.revokeObjectURL(a.href);
-  toast('Đã xuất bản sao lưu');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'soraphine-anime-backup.json'; a.click();
+  URL.revokeObjectURL(a.href); toast('Đã xuất bản sao lưu');
 });
 
 /* ---------- khởi động ---------- */
 renderAll();
+scheduleGrouping();
 cleanQueue(); saveQueue();
-if (queue.length < 30) refill().catch(() => {});
-else preloadImages();
-
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+if (queue.length < 30) refill().catch(() => {}); else preloadImages();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});

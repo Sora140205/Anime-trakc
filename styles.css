@@ -136,3 +136,22 @@ main{padding:18px 20px 24px}
 .placeholder-card p{margin:0;font-size:11px;color:var(--muted)}
 .about-row{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:12px;color:var(--muted)}
 .about-row b{color:var(--purple)}
+
+/* ===== gộp mùa ===== */
+.card-actions .mark-more{color:var(--purple)}
+.rate-mini{margin-left:auto;flex:none;padding:7px 10px;border-radius:9px;border:1px solid #55476e;background:transparent;color:var(--purple);font-size:10px;font-weight:700}
+.setting-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.setting-card strong{display:block;font:600 17px 'Playfair Display',serif;margin-bottom:6px}
+.setting-card p{margin:0 0 12px;font-size:11px;color:var(--muted);line-height:1.6}
+.wide-btn{width:100%}
+.setting-card .small-note{text-align:center}
+.placeholder-card{padding:22px 18px}
+.anime-card .card-sub{font-size:10px;color:#cbbbe8;margin:-4px 0 8px;line-height:1.35}
+
+/* ★ trên thẻ thư viện / hàng danh sách */
+.anime-card .cover-wrap{display:block}
+.anime-card .cover-wrap img{display:block;width:100%}
+.anime-card .fav-btn{width:34px;height:34px;font-size:18px;top:7px;right:7px}
+.row-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.row-actions .fav-remove,.row-actions .rate-mini{margin-left:0}
+.status-btns.fav-two{grid-template-columns:repeat(2,1fr)}
