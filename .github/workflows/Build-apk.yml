@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir www
           cp index.html app.js styles.css icon.svg manifest.webmanifest sw.js app-icon.png www/
+          cp -r assets www/
 
           npm init -y
           npm install @capacitor/core@^7 @capacitor/android@^7

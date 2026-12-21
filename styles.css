@@ -48,3 +48,27 @@
 .score-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .score-chip{height:38px;border-radius:9px;border:1px solid var(--line);background:#2a2438;color:var(--text);font-weight:700;font-size:13px}
 .score-chip.active{background:#44345f;border-color:var(--purple);color:#fff}
+
+/* Fantasy PNG navigation icons */
+.bottom-nav .nav-item img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 4px rgba(177, 126, 255, .45));
+  transition: all .25s ease;
+}
+
+.bottom-nav .nav-item.active img {
+  filter:
+    drop-shadow(0 0 5px #b77aff)
+    drop-shadow(0 0 10px rgba(183, 122, 255, .65));
+  transform: translateY(-2px);
+}
+
+.bottom-nav .nav-item small {
+  transition: color .25s ease;
+}
+
+.bottom-nav .nav-item.active small {
+  color: #d9bdff;
+}
