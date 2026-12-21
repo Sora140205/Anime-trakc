@@ -44,7 +44,7 @@ jobs:
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.soraphine.animetracker",
-            "appName": "Soraphine Anime Tracker",
+            "appName": "Anime Tracker by SR14",
             "webDir": "www"
           }
           EOF
