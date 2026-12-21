@@ -84,6 +84,20 @@
         <button class="danger-ghost" id="exportBtn">Xuất bản sao lưu dữ liệu</button>
       </section>
 
+      <section class="view" id="view-news">
+        <div class="eyebrow">WHAT'S NEXT</div>
+        <h1>News</h1>
+        <p class="subhead">Anime sắp ra mắt và mới lên sóng, cập nhật từ AniList.</p>
+        <div class="chip-tabs" id="newsTabs">
+          <button class="chip-tab active" data-news="upcoming">Sắp ra mắt</button>
+          <button class="chip-tab" data-news="new">Mới lên sóng</button>
+          <button class="chip-tab" data-news="hot">Đang hot</button>
+        </div>
+        <div class="small-note news-note" id="newsNote"></div>
+        <div class="news-list" id="newsList"></div>
+        <button class="secondary-btn wide-btn" id="newsRefresh">↻ Làm mới</button>
+      </section>
+
       <section class="view" id="view-favorites">
         <div class="eyebrow">YOUR TREASURES</div>
         <h1>Yêu thích</h1>
@@ -122,9 +136,9 @@
     <small>Tìm kiếm</small>
   </button>
 
-  <button class="nav-item" data-view="ratings">
-    <img src="assets/icons/rating.png" alt="">
-    <small>Đánh giá</small>
+  <button class="nav-item" data-view="news">
+    <img src="assets/icons/news.svg" alt="">
+    <small>News</small>
   </button>
 
   <button class="nav-item" data-view="stats">
@@ -140,6 +154,7 @@
         <button class="drawer-item active" data-view="random"><img src="assets/icons/random.png" alt=""><span>Random</span></button>
         <button class="drawer-item" data-view="library"><img src="assets/icons/library.png" alt=""><span>Thư viện</span></button>
         <button class="drawer-item" data-view="search"><img src="assets/icons/search.png" alt=""><span>Tìm kiếm</span></button>
+        <button class="drawer-item" data-view="news"><img src="assets/icons/news.svg" alt=""><span>News</span></button>
         <button class="drawer-item" data-view="ratings"><img src="assets/icons/rating.png" alt=""><span>Đánh giá</span></button>
         <button class="drawer-item" data-view="stats"><img src="assets/icons/stats.png" alt=""><span>Thống kê</span></button>
         <div class="drawer-sep"></div>
@@ -161,6 +176,13 @@
         </div>
         <div class="rel-list" id="relList"></div>
         <button class="primary-btn rel-done" id="relDone">XONG · CHẤM ĐIỂM</button>
+      </div>
+    </div>
+
+    <div class="modal" id="newsModal">
+      <div class="sheet">
+        <div id="newsDetail"></div>
+        <button class="primary-btn rel-done" id="newsClose">ĐÓNG</button>
       </div>
     </div>
 
