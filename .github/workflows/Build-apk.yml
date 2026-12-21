@@ -36,6 +36,10 @@ jobs:
           cp app-icon.png assets/icon-only.png
           cp app-icon.png assets/icon-foreground.png
 
+          npm install sharp
+
+          node -e "require('sharp')({create:{width:1024,height:1024,channels:4,background:'#6B3FA0'}}).png().toFile('assets/icon-background.png')"
+
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.soraphine.animetracker",
