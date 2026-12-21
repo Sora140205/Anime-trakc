@@ -53,6 +53,7 @@ function normalize(a) {
   return {
     id: a.id, title: titleOf(a), romaji: a.title?.romaji || '',
     image: a.coverImage?.large || a.coverImage?.extraLarge || '',
+    imageXL: a.coverImage?.extraLarge || a.coverImage?.large || '',
     format: a.format || 'UNKNOWN', year: a.seasonYear || a.startDate?.year || '—',
     episodes: a.episodes ?? '—', genres: a.genres || [], score: a.averageScore || null
   };
@@ -96,7 +97,7 @@ function setStatus(id, status) { // dùng trong Thư viện
 }
 
 /* ---------- random (có hàng đợi tải trước) ---------- */
-function preloadImages() { queue.slice(0, 3).forEach(a => { if (a.image) { const i = new Image(); i.src = a.image; } }); }
+function preloadImages() { queue.slice(0, 3).forEach(a => { const src = a.imageXL || a.image; if (src) { const i = new Image(); i.src = src; } }); }
 function refill(minimum = 50) {
   if (filling) return filling;
   filling = (async () => {
@@ -137,7 +138,8 @@ async function nextRandom() {
 }
 function showCurrent(a) {
   const saved = statusOf(a.id);
-  $('randomStage').innerHTML = `<article class="anime-feature"><img src="${esc(a.image)}" alt="Poster ${esc(a.title)}"><div><h2>${esc(a.title)}</h2><div class="native-title">${esc(a.romaji)}</div><div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${saved === 'unwatched' ? 'Chưa xem' : saved === 'watched' ? 'Đã xem' : 'Không xem'}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)}<br>${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
+  const savedText = saved === 'unwatched' ? 'Chưa xem' : saved === 'watched' ? 'Đã xem' : 'Không xem';
+  $('randomStage').innerHTML = `<article class="anime-feature"><img src="${esc(a.imageXL || a.image)}" alt="Poster ${esc(a.title)}"><div class="feature-info"><h2>${esc(a.title)}</h2>${a.romaji && a.romaji !== a.title ? `<div class="native-title">${esc(a.romaji)}</div>` : ''}<div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${savedText}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
   $('resultActions').classList.remove('hidden');
   $('randomNote').textContent = 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.';
 }

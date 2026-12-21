@@ -72,3 +72,38 @@
 .bottom-nav .nav-item.active small {
   color: #d9bdff;
 }
+
+/* ===== gọn lại + bìa lên trên ===== */
+.topbar{min-height:0;padding:max(env(safe-area-inset-top,0px),30px) 22px 8px;gap:10px}
+.brand-mark{width:32px;height:32px;border-radius:11px;font-size:20px}
+.brand-copy{font-size:11px;letter-spacing:1.8px}
+.brand-copy span{font-size:8px;letter-spacing:2px;margin-top:2px}
+.icon-btn{width:36px;height:36px;font-size:20px;border-radius:12px}
+main{padding:18px 20px 24px}
+#view-random .eyebrow{font-size:9px;margin-bottom:4px}
+#view-random h1{font-size:22px;margin-bottom:3px}
+#view-random .subhead{font-size:11px;margin-bottom:12px}
+.random-stage{min-height:240px;padding:14px}
+.anime-feature{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.anime-feature img{width:auto;max-width:100%;height:min(36vh,290px);aspect-ratio:2/3;object-fit:cover;border-radius:14px}
+.feature-info{width:100%}
+.anime-feature h2{font-size:17px;line-height:1.3;margin:0 0 4px}
+.anime-feature .native-title{margin-bottom:4px}
+.anime-feature .chips{justify-content:center;margin:8px 0 6px}
+.random-actions{margin:12px 0 6px}
+.primary-btn{height:46px}
+.small-note{margin-top:7px}
+.result-actions{margin-top:10px}
+.secondary-btn,.success-btn{height:42px}
+.never-btn{height:38px}
+
+/* vừa một màn hình: thấy đủ nút trạng thái không cần cuộn */
+.anime-feature img{height:min(29vh,230px)}
+.random-stage{padding:12px}
+.anime-feature{gap:9px}
+.anime-feature h2{font-size:15px;margin-bottom:3px}
+.anime-feature .chips{margin:6px 0 4px}
+#view-random .subhead{margin-bottom:10px}
+.random-actions{margin:10px 0 4px}
+.small-note{margin-top:5px;font-size:10px}
+.result-actions{gap:8px;margin-top:8px}
