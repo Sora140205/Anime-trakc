@@ -1,3 +1,13 @@
+# Soraphine Anime Tracker v5
+
+## Mới ở v5: tab Cài đặt hoạt động thật
+- **Cách hoạt động**: bật/tắt *Tự random tiếp*, *Pop-up các mùa*, *Pop-up chấm điểm*.
+- **Hiển thị**: tên anime hiện theo *Romaji* hoặc *Tiếng Anh* (bộ nào AniList chưa có tên tiếng Anh sẽ hiện romaji). Tên tiếng Anh của các bộ đã lưu được app tự bổ sung khi có mạng.
+- **Dữ liệu**: *Xuất*, *Nhập* và *Xóa toàn bộ* bản sao lưu. Nhập là gộp vào danh sách hiện tại (mục trùng lấy theo file). Nút Xuất dời từ tab Thống kê vào đây.
+- Nền galaxy chuyển động do bạn thêm vào được giữ nguyên.
+
+---
+
 # Soraphine Anime Tracker v4
 
 ## Mới ở v4
