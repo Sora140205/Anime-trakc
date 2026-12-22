@@ -81,7 +81,6 @@
           <div class="stat-card wide"><span>Điểm trung bình</span><strong id="statAverage">—</strong><small>trên 10</small></div>
         </div>
         <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime đã xem + chưa xem.</p></div>
-        <button class="danger-ghost" id="exportBtn">Xuất bản sao lưu dữ liệu</button>
       </section>
 
       <section class="view" id="view-news">
@@ -109,15 +108,44 @@
       <section class="view" id="view-settings">
         <div class="eyebrow">PREFERENCES</div>
         <h1>Cài đặt</h1>
-        <p class="subhead">Chỗ để dành cho các tùy chọn của app.</p>
+        <p class="subhead">Tùy chỉnh cách app hoạt động và quản lý dữ liệu của bạn.</p>
+
         <div class="setting-card">
-          <strong>Gộp các mùa cùng một bộ</strong>
-          <p>Mùa, OVA, movie của cùng một bộ được tính là 1 trong Thư viện và Thống kê, bìa lấy theo mùa đầu tiên. App tự gộp khi có mạng. Bấm nút này nếu muốn chạy lại cho tất cả các bộ đã lưu.</p>
+          <div class="set-title">Cách hoạt động</div>
+          <div class="setting-row"><div class="set-text"><b>Tự random tiếp</b><span>Chọn trạng thái xong thì tự random bộ tiếp theo. Tắt thì bạn tự bấm Random.</span></div><button class="switch" role="switch" aria-checked="true" data-setting="autoNext" aria-label="Tự random tiếp"></button></div>
+          <div class="setting-row"><div class="set-text"><b>Pop-up các mùa</b><span>Hỏi trạng thái các mùa, OVA, movie khác của bộ khi bạn bấm Đã xem.</span></div><button class="switch" role="switch" aria-checked="true" data-setting="seasonPopup" aria-label="Pop-up các mùa"></button></div>
+          <div class="setting-row"><div class="set-text"><b>Pop-up chấm điểm</b><span>Hiện bảng chấm điểm sau khi bạn bấm Đã xem.</span></div><button class="switch" role="switch" aria-checked="true" data-setting="ratingPopup" aria-label="Pop-up chấm điểm"></button></div>
+        </div>
+
+        <div class="setting-card">
+          <div class="set-title">Hiển thị</div>
+          <p class="set-sub">Tên anime hiện theo:</p>
+          <div class="segmented lang-seg" id="langSeg">
+            <button class="lang-btn active" data-lang="romaji">Romaji</button>
+            <button class="lang-btn" data-lang="english">Tiếng Anh</button>
+          </div>
+          <div class="small-note">Bộ nào AniList chưa có tên tiếng Anh sẽ hiện romaji.</div>
+        </div>
+
+        <div class="setting-card">
+          <div class="set-title">Dữ liệu</div>
+          <p class="set-sub">Danh sách, điểm, yêu thích và cài đặt nằm trong điện thoại. Hãy sao lưu trước khi gỡ app.</p>
+          <div class="data-actions">
+            <button class="secondary-btn wide-btn" id="exportBtn">Xuất bản sao lưu</button>
+            <button class="secondary-btn wide-btn" id="importBtn">Nhập bản sao lưu</button>
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+            <button class="danger-btn wide-btn" id="wipeBtn">Xóa toàn bộ dữ liệu</button>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <div class="set-title">Gộp các mùa cùng một bộ</div>
+          <p class="set-sub">Mùa, OVA, movie của cùng một bộ được tính là 1 trong Thư viện và Thống kê, bìa lấy theo mùa đầu tiên. App tự gộp khi có mạng. Bấm nút này nếu muốn chạy lại cho tất cả các bộ đã lưu.</p>
           <button class="secondary-btn wide-btn" id="regroupBtn">Gộp lại các bộ đã lưu</button>
           <div class="small-note" id="groupStatus"></div>
         </div>
-        <div class="placeholder-card"><div class="placeholder-ico">⚙</div><strong>Sắp có thêm</strong><p>Các tùy chọn khác sẽ được thêm ở những bản sau.</p></div>
-        <div class="about-row"><span>Phiên bản app</span><b>v4</b></div>
+
+        <div class="about-row"><span>Phiên bản app</span><b>v5</b></div>
       </section>
     </main>
 <nav class="bottom-nav">
@@ -161,7 +189,7 @@
         <button class="drawer-item" data-view="favorites"><i class="d-ico">★</i><span>Yêu thích</span><b id="favCount">0</b></button>
         <button class="drawer-item" data-view="settings"><i class="d-ico">⚙</i><span>Cài đặt</span></button>
       </nav>
-      <div class="drawer-foot">Soraphine Anime Tracker · v4</div>
+      <div class="drawer-foot">Soraphine Anime Tracker · v5</div>
     </aside>
 
     <div class="modal" id="relatedModal">
@@ -176,6 +204,14 @@
         </div>
         <div class="rel-list" id="relList"></div>
         <button class="primary-btn rel-done" id="relDone">XONG · CHẤM ĐIỂM</button>
+      </div>
+    </div>
+
+    <div class="modal" id="confirmModal">
+      <div class="sheet confirm-sheet">
+        <h2 id="confirmTitle">Xác nhận</h2>
+        <p id="confirmText"></p>
+        <div class="sheet-actions"><button class="secondary-btn" id="confirmCancel">Hủy</button><button class="danger-btn go" id="confirmOk">Đồng ý</button></div>
       </div>
     </div>
 
