@@ -4,6 +4,7 @@ const STORE = 'soraphine-anime-tracker-v1';      // giữ nguyên key để khô
 const QUEUE_KEY = 'soraphine-random-queue-v3';   // hàng đợi random tải trước
 const MEDIA_FIELDS = 'id title{romaji english userPreferred} coverImage{large extraLarge} format seasonYear startDate{year month day} episodes genres averageScore';
 const STATUS_TEXT = {
+  watching: 'Đã lưu vào Đang xem',
   watched: 'Đã thêm vào Đã xem',
   unwatched: 'Đã lưu vào Định xem',
   never: 'Sẽ không random bộ này nữa'
@@ -121,7 +122,51 @@ function updateFavBtn() {
   const on = !!db.items[current.id]?.favorite;
   b.classList.toggle('on', on); b.textContent = on ? '★' : '☆';
 }
+function totalEps(a) { const n = Number(a && a.episodes); return Number.isFinite(n) && n > 0 ? n : null; }
+let epState = null;
+function askEpisode(a, { initial = 1, edit = false } = {}) { // trả về số tập, {switch: trạng thái} hoặc null nếu hủy
+  return new Promise(resolve => {
+    const total = totalEps(a);
+    epState = { a, total, resolve };
+    $('epTitle').textContent = T(a);
+    $('epSub').textContent = edit ? 'Cập nhật tập đang xem' : 'Đang ở tập mấy?';
+    $('epInput').value = String(Math.max(0, total ? Math.min(initial, total) : initial));
+    $('epTotal').textContent = total ? `/ ${total} tập` : 'tập';
+    $('epSwitch').classList.toggle('hidden', !edit);
+    $('epModal').classList.add('open');
+  });
+}
+function closeEp(val) { $('epModal').classList.remove('open'); const st = epState; epState = null; if (st) st.resolve(val); }
+function epValue() {
+  let n = parseInt($('epInput').value, 10); if (!Number.isFinite(n) || n < 0) n = 0;
+  return epState && epState.total ? Math.min(n, epState.total) : n;
+}
+function completeWatching(a, total) { // xem hết tập cuối: chuyển sang Đã xem và mời chấm điểm
+  setItem(a, 'watched'); if (total) db.items[a.id].progress = total; persist();
+  toast('Hoàn thành! Đã chuyển sang Đã xem');
+  if (db.settings.ratingPopup) openRatings([db.items[a.id]], false);
+}
+function applyProgress(a, n) {
+  const total = totalEps(a);
+  if (total && n >= total) { completeWatching(a, total); return; }
+  setItem(a, 'watching'); db.items[a.id].progress = n; persist();
+  toast(`Đang xem · Tập ${n}${total ? '/' + total : ''}`);
+}
+function plusEpisode(id) {
+  const it = db.items[id]; if (!it) return;
+  applyProgress(it, (it.progress || 0) + 1);
+}
+async function editEpisode(id) {
+  const it = db.items[id]; if (!it) return;
+  const r = await askEpisode(it, { initial: it.progress || 0, edit: true });
+  if (r === null) return;
+  if (typeof r === 'object') setStatus(id, r.switch); else applyProgress(it, r);
+}
 function toggleStatus(a, status) {
+  if (status === 'watching' && statusOf(a.id) !== 'watching') {
+    askEpisode(a, { initial: db.items[a.id]?.progress ?? 1 }).then(r => { if (typeof r === 'number') applyProgress(a, r); });
+    return;
+  }
   if (statusOf(a.id) === status) clearStatus(a.id); else setItem(a, status);
 }
 function setStatus(id, status) { // dùng trong Thư viện
@@ -129,7 +174,7 @@ function setStatus(id, status) { // dùng trong Thư viện
   it.status = status;
   if (status !== 'watched') it.rating = null;
   persist();
-  toast(status === 'watched' ? 'Đã chuyển sang Đã xem' : status === 'never' ? 'Đã chuyển sang Không xem' : 'Đã chuyển sang Định xem');
+  toast('Đã chuyển sang ' + STATUS_SHORT[status]);
 }
 
 /* ---------- random (có hàng đợi tải trước) ---------- */
@@ -204,21 +249,29 @@ async function nextRandom() {
 }
 function showCurrent(a) {
   const saved = statusOf(a.id);
-  const savedText = saved === 'unwatched' ? 'Định xem' : saved === 'watched' ? 'Đã xem' : 'Không xem';
+  const savedText = saved ? STATUS_SHORT[saved] + (saved === 'watching' ? ` · Tập ${db.items[a.id].progress || 0}${totalEps(a) ? '/' + totalEps(a) : ''}` : '') : '';
   $('randomStage').innerHTML = `<article class="anime-feature"><div class="cover-wrap"><img src="${esc(a.imageXL || a.image)}" alt="Poster ${esc(T(a))}"><button class="fav-btn" id="favBtn" aria-label="Yêu thích">☆</button></div><div class="feature-info"><h2>${esc(T(a))}</h2>${(() => { const alt = db.settings.titleLang === 'english' ? a.romaji : a.titleEn; return alt && alt !== T(a) ? `<div class="native-title">${esc(alt)}</div>` : ''; })()}<div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${savedText}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
   updateFavBtn();
   $('resultActions').classList.remove('hidden');
   $('randomNote').textContent = db.settings.autoNext ? 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.' : 'Bấm Random khi muốn xem bộ khác.';
 }
 function setActionsDisabled(on) {
-  ['unwatchedBtn', 'watchedBtn', 'neverBtn'].forEach(id => $(id).disabled = on);
+  ['unwatchedBtn', 'watchingBtn', 'watchedBtn', 'neverBtn'].forEach(id => $(id).disabled = on);
 }
 async function pick(status) {
   if (!current || locked || busy) return;
+  let startEp = null;
+  if (status === 'watching') { // hỏi đang ở tập mấy trước khi lưu
+    const who = current, r = await askEpisode(who, { initial: db.items[who.id]?.progress ?? 1 });
+    if (typeof r !== 'number' || current !== who || locked || busy) return;
+    if (totalEps(who) && r >= totalEps(who)) return pick('watched'); // đã xem tới tập cuối
+    startEp = r;
+  }
   locked = true; setActionsDisabled(true);
   const a = current;
   const snap = { items: JSON.parse(JSON.stringify(db.items)), franchises: JSON.parse(JSON.stringify(db.franchises)) };
   setItem(a, status);
+  if (startEp !== null) { db.items[a.id].progress = startEp; persist(); }
   toast(STATUS_TEXT[status]);
   if (status === 'watched') {
     let rateList = [a];
@@ -242,7 +295,7 @@ async function pick(status) {
   lastAction = { snap, anime: a, next: db.settings.autoNext && current && current.id !== a.id ? current : null };
   showUndo(`${STATUS_SHORT[status]}: ${T(a)}`);
 }
-const STATUS_SHORT = { watched: 'Đã xem', unwatched: 'Định xem', never: 'Không xem' };
+const STATUS_SHORT = { watched: 'Đã xem', watching: 'Đang xem', unwatched: 'Định xem', never: 'Không xem' };
 function showUndo(text) {
   const mine = lastAction;
   $('randomNote').innerHTML = `<span class="undo-note"><span>${esc(text)}</span><button class="undo-link" id="undoBtn">↶ Hoàn tác</button></span>`;
@@ -409,7 +462,7 @@ function closeRelated() {
 }
 function statusButtons(id) {
   const st = statusOf(id);
-  return `<div class="status-btns">${[['unwatched', 'Định xem'], ['watched', 'Đã xem'], ['never', 'Không xem']].map(([k, t]) => `<button class="st-btn ${k}${st === k ? ' active' : ''}" data-id="${id}" data-st="${k}">${t}</button>`).join('')}</div>`;
+  return `<div class="status-btns">${[['unwatched', 'Định xem'], ['watching', 'Đang xem'], ['watched', 'Đã xem'], ['never', 'Không xem']].map(([k, t]) => `<button class="st-btn ${k}${st === k ? ' active' : ''}" data-id="${id}" data-st="${k}">${t}</button>`).join('')}</div>`;
 }
 function renderRelated() {
   if (!relState) return;
@@ -435,19 +488,25 @@ function avgOf(list) { const r = list.filter(x => x.rating); return r.length ? r
 function fmtAvg(v) { return Number.isInteger(v) ? String(v) : v.toFixed(1); }
 function renderLibrary() {
   const q = $('librarySearch').value.toLowerCase();
-  ['unwatched', 'watched', 'never'].forEach(s => { $(s + 'Count').textContent = groupsByStatus(s).length; });
+  ['unwatched', 'watching', 'watched', 'never'].forEach(s => { $(s + 'Count').textContent = groupsByStatus(s).length; });
   const groups = groupsByStatus(filter).filter(g => [g.head.title, g.head.romaji, g.head.titleEn, ...g.members.flatMap(m => [m.title, m.romaji, m.titleEn])].filter(Boolean).join(' ').toLowerCase().includes(q));
   const actions = a => {
-    if (a.status === 'unwatched') return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button class="mark-never" data-action="never" data-id="${a.id}">⊘ Không xem</button>`;
+    if (a.status === 'unwatched') return `<button data-action="watching" data-id="${a.id}">▶ Đang xem</button><button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button class="mark-never wide" data-action="never" data-id="${a.id}">⊘ Không xem</button>`;
+    if (a.status === 'watching') return `<button class="mark-more" data-action="plus" data-id="${a.id}">＋1 tập</button><button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button>`;
     if (a.status === 'watched') return `<button data-action="unwatched" data-id="${a.id}">↶ Định xem</button><button class="rate-btn" data-action="rate" data-id="${a.id}">★ Chấm điểm</button>`;
     return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button data-action="unwatched" data-id="${a.id}">↶ Định xem</button>`;
+  };
+  const prog = a => {
+    if (a.status !== 'watching') return '';
+    const t = totalEps(a), p = a.progress || 0;
+    return `<button class="prog" data-action="ep" data-id="${a.id}"><span class="prog-bar"><i style="width:${t ? Math.min(100, Math.round(p / t * 100)) : 0}%"></i></span><span>Tập ${p}${t ? '/' + t : ''} ✎</span></button>`;
   };
   $('libraryGrid').innerHTML = groups.map(g => {
     const h = g.head, multi = g.members.length > 1, avg = avgOf(g.members);
     const act = multi ? `<button class="mark-more" data-action="open" data-fk="${esc(g.key)}">▾ Xem ${g.members.length} phần</button>` : actions(g.members[0]);
     const fm = g.members[0], favAny = g.members.some(x => x.favorite);
     const favBtn = `<button class="fav-btn${favAny ? ' on' : ''}" ${multi ? `data-fav-fk="${esc(g.key)}"` : `data-fav-id="${fm.id}"`} aria-label="Yêu thích">${favAny ? '★' : '☆'}</button>`;
-    return `<article class="anime-card"><div class="cover-wrap"><img src="${esc(h.image)}" alt="" loading="lazy">${favBtn}</div><div class="anime-card-body"><h3>${esc(T(h))}</h3><p>${esc(h.format)} · ${esc(h.year)}${multi ? ' · ' + g.members.length + ' phần' : ''}</p>${!multi && g.members[0].id !== h.id ? `<p class="card-sub">${esc(T(g.members[0]))}</p>` : ''}<div class="card-actions">${act}</div>${avg !== null ? `<p style="margin-top:8px;color:#c4a6ff">★ ${fmtAvg(avg)}/10</p>` : ''}</div></article>`;
+    return `<article class="anime-card"><div class="cover-wrap"><img src="${esc(h.image)}" alt="" loading="lazy">${favBtn}</div><div class="anime-card-body"><h3>${esc(T(h))}</h3><p>${esc(h.format)} · ${esc(h.year)}${multi ? ' · ' + g.members.length + ' phần' : ''}</p>${!multi && g.members[0].id !== h.id ? `<p class="card-sub">${esc(T(g.members[0]))}</p>` : ''}${!multi ? prog(g.members[0]) : ''}<div class="card-actions">${act}</div>${avg !== null ? `<p style="margin-top:8px;color:#c4a6ff">★ ${fmtAvg(avg)}/10</p>` : ''}</div></article>`;
   }).join('');
   $('libraryEmpty').classList.toggle('hidden', groups.length !== 0);
 }
@@ -546,13 +605,13 @@ function renderRatings() {
 function renderStats() {
   const all = Object.values(db.items).filter(a => a.status);
   const count = s => s === 'watched' ? new Set(all.filter(a => a.status === 'watched').map(fkey)).size : all.filter(a => a.status === s).length;
-  const watched = count('watched'), unwatched = count('unwatched'), never = count('never');
+  const watched = count('watched'), watching = count('watching'), unwatched = count('unwatched'), never = count('never');
   const gs = ratedGroups();
   const avg = gs.length ? (gs.reduce((s, g) => s + g.avg, 0) / gs.length).toFixed(1) : '—';
-  const base = watched + unwatched;
+  const base = watched + watching + unwatched;
   const pct = base ? Math.min(100, Math.round(watched / base * 100)) : 0;
   $('statTotal').textContent = new Set(all.map(a => a.status === 'watched' ? fkey(a) : 'i' + a.id)).size; $('statWatched').textContent = watched;
-  $('statUnwatched').textContent = unwatched; $('statNever').textContent = never;
+  $('statWatching').textContent = watching; $('statUnwatched').textContent = unwatched; $('statNever').textContent = never;
   $('statAverage').textContent = avg; $('progressLabel').textContent = pct + '%'; $('progressBar').style.width = pct + '%';
 }
 function favoriteStatusButtons(id) {
@@ -666,7 +725,7 @@ function renderNews() {
   $('newsList').innerHTML = newsItems.map(n => {
     const b = newsBadge(n), saved = statusOf(n.id), ep = nextEpText(n);
     const meta = [n.format, n.episodes !== '—' ? n.episodes + ' tập' : '', n.studio].filter(Boolean).join(' · ');
-    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${saved ? `<span class="news-badge saved">${saved === 'unwatched' ? 'Định xem' : saved === 'watched' ? 'Đã xem' : 'Không xem'}</span>` : ''}</div></div></article>`;
+    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${saved ? `<span class="news-badge saved">${STATUS_SHORT[saved]}</span>` : ''}</div></div></article>`;
   }).join('');
 }
 function openNews(id) {
@@ -714,6 +773,7 @@ $('randomBtn').addEventListener('click', nextRandom);
 $('refreshBtn').addEventListener('click', () => { switchView('random'); nextRandom(); });
 $('watchedBtn').addEventListener('click', () => pick('watched'));
 $('unwatchedBtn').addEventListener('click', () => pick('unwatched'));
+$('watchingBtn').addEventListener('click', () => pick('watching'));
 $('neverBtn').addEventListener('click', () => pick('never'));
 $('librarySearch').addEventListener('input', renderLibrary);
 $('libraryGrid').addEventListener('click', e => {
@@ -725,6 +785,9 @@ $('libraryGrid').addEventListener('click', e => {
   }
   const b = e.target.closest('button[data-action]'); if (!b) return;
   if (b.dataset.action === 'open') openFranchise(b.dataset.fk);
+  else if (b.dataset.action === 'plus') plusEpisode(b.dataset.id);
+  else if (b.dataset.action === 'ep') editEpisode(b.dataset.id);
+  else if (b.dataset.action === 'watching') { const it = db.items[b.dataset.id]; if (it) toggleStatus(it, 'watching'); }
   else if (b.dataset.action === 'rate') openRatings([db.items[b.dataset.id]]);
   else setStatus(b.dataset.id, b.dataset.action);
 });
@@ -826,6 +889,15 @@ $('fReset').addEventListener('click', () => { if (fDraft) { fDraft = { formats: 
 $('fApply').addEventListener('click', () => { if (fDraft) applyFilter(); });
 $('filterModal').addEventListener('click', e => { if (e.target === $('filterModal')) closeFilter(); });
 $('randomNote').addEventListener('click', e => { if (e.target.closest('#undoBtn')) undoLast(); });
+
+/* ---------- Tiến độ tập ---------- */
+$('epMinus').addEventListener('click', () => { if (epState) $('epInput').value = String(Math.max(0, epValue() - 1)); });
+$('epPlus').addEventListener('click', () => { if (epState) $('epInput').value = String(epState.total ? Math.min(epState.total, epValue() + 1) : epValue() + 1); });
+$('epInput').addEventListener('change', () => { if (epState) $('epInput').value = String(epValue()); });
+$('epSave').addEventListener('click', () => { if (epState) closeEp(epValue()); });
+$('epCancel').addEventListener('click', () => closeEp(null));
+$('epModal').addEventListener('click', e => { if (e.target === $('epModal')) closeEp(null); });
+document.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => closeEp({ switch: b.dataset.sw })));
 
 /* ---------- Cài đặt ---------- */
 const EMPTY_STAGE = $('randomStage').innerHTML;

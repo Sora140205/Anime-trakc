@@ -337,3 +337,25 @@ body::after {
 .undo-note{display:flex;align-items:center;justify-content:center;gap:10px}
 .undo-note>span{min-width:0;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .undo-link{flex:none;padding:6px 12px;border-radius:9px;border:1px solid #6c52a3;background:#44345f;color:#fff;font-size:11px;font-weight:700}
+
+/* ===== Đang xem + đếm tập ===== */
+.status-btns{grid-template-columns:repeat(4,1fr);gap:5px}
+.status-btns.fav-two{grid-template-columns:repeat(2,1fr)}
+.st-btn{font-size:9.5px;padding:8px 2px}
+.st-btn.watching.active{background:#1d2f4a;border-color:#3b5f93;color:#9cc4ff}
+.watching-btn{height:42px;border-radius:13px;font-weight:700;border:1px solid #3b5f93;background:#1d2f4a;color:#9cc4ff}
+.result-actions .never-btn{grid-column:auto;height:42px}
+.segment{font-size:10.5px;padding:11px 1px}
+.segment b{margin-left:3px;padding:2px 5px}
+.card-actions{flex-wrap:wrap}
+.card-actions .wide{flex:1 1 100%}
+.prog{display:block;width:100%;text-align:left;background:transparent;border:0;padding:0;margin:0 0 9px;color:#9cc4ff;font-size:10px;font-weight:600}
+.prog-bar{display:block;height:5px;border-radius:5px;background:#2e3a52;overflow:hidden;margin-bottom:5px}
+.prog-bar i{display:block;height:100%;background:linear-gradient(90deg,#5b8fd6,#9cc4ff);border-radius:5px}
+.ep-stepper{display:flex;align-items:center;gap:10px;margin:4px 0 16px}
+.ep-stepper button{flex:none;width:46px;height:46px;border-radius:13px;border:1px solid var(--line);background:#2a2438;color:var(--text);font-size:22px;font-weight:700}
+.ep-stepper input{flex:1;min-width:0;height:46px;border-radius:13px;border:1px solid var(--line);background:#2a2438;color:var(--text);text-align:center;font:700 20px 'DM Sans',sans-serif}
+.ep-stepper span{flex:none;font-size:12px;color:var(--muted);min-width:56px}
+.ep-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:-4px 0 16px}
+.ep-switch .st-btn{padding:11px 4px;font-size:11px}
+#epModal{z-index:50}

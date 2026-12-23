@@ -1,3 +1,13 @@
+# Soraphine Anime Tracker v6
+
+## Mới ở v6: trạng thái Đang xem + đếm tập
+- Thêm trạng thái **Đang xem**: ở màn Random có nút ▶ Đang xem, app hỏi bạn đang ở tập mấy rồi lưu lại.
+- Tab **Đang xem** trong Thư viện: mỗi thẻ có thanh tiến độ, nút **＋1 tập**, bấm vào "Tập 5/12" để sửa tập hoặc chuyển sang Định xem / Không xem. Bấm +1 tới tập cuối thì tự chuyển sang Đã xem và mời chấm điểm.
+- Bộ Đang xem vẫn có thể xuất hiện khi Random để nhắc bạn xem tiếp.
+- Tìm kiếm, News, Yêu thích, Thống kê đều có thêm Đang xem. Giống Định xem và Không xem, Đang xem hiện từng mùa riêng, không gộp.
+
+---
+
 # Soraphine Anime Tracker v5
 
 ## Mới ở v5: tab Cài đặt hoạt động thật
