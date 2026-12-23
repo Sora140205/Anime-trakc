@@ -12,9 +12,9 @@
 
 ## Mới ở v4
 - **Menu bên trái** (nút ☰ ở góc header): có 5 tab chính, thêm **Yêu thích** và **Cài đặt**. Thanh tab dưới vẫn giữ để bấm nhanh.
-- **Ngôi sao ★ trên bìa ở màn Random**: bấm để thêm bộ đó vào Yêu thích, vẫn ở yên bộ đó rồi mới chọn Chưa xem / Đã xem / Không xem. Yêu thích độc lập với trạng thái.
+- **Ngôi sao ★ trên bìa ở màn Random**: bấm để thêm bộ đó vào Yêu thích, vẫn ở yên bộ đó rồi mới chọn Định xem / Đã xem / Không xem. Yêu thích độc lập với trạng thái.
 - **Tab Yêu thích**: xem lại các bộ đã đánh dấu sao, đổi trạng thái hoặc bỏ sao.
-- **Tab News** (thay Đánh giá ở thanh dưới): anime sắp ra mắt, mới lên sóng và đang hot, lấy từ AniList. Bấm một bộ để xem mô tả, ngày chiếu, trailer, rồi thêm vào Chưa xem / Yêu thích ngay. Tin được lưu tạm 3 giờ để mở nhanh và dùng được khi mất mạng.
+- **Tab News** (thay Đánh giá ở thanh dưới): anime sắp ra mắt, mới lên sóng và đang hot, lấy từ AniList. Bấm một bộ để xem mô tả, ngày chiếu, trailer, rồi thêm vào Định xem / Yêu thích ngay. Tin được lưu tạm 3 giờ để mở nhanh và dùng được khi mất mạng.
 - Đánh giá không còn ở thanh dưới nữa, vẫn vào được từ menu bên trái.
 - **Gộp các mùa thành một bộ**: mùa, OVA, movie, spin-off của cùng một bộ được tính là 1 trong Thư viện, Thống kê và Đánh giá. Bìa và tên của cả bộ lấy theo mùa đầu tiên. Thư viện hiện một thẻ cho cả bộ, bấm "Xem N phần" để đổi trạng thái hoặc chấm điểm từng phần. Điểm của bộ là trung bình các phần đã chấm. App tự gộp các bộ đã lưu từ trước khi có mạng, hoặc bấm "Gộp lại các bộ đã lưu" trong Cài đặt.
 - **Tab Cài đặt**: để dành, sẽ thêm tùy chọn ở các bản sau.
@@ -27,7 +27,7 @@ Web app (PWA) cài được lên Android. Dữ liệu cũ của v1/v2 vẫn dùn
 
 ## Có gì mới ở v3
 - **Random nhanh hơn**: tải trước ~50 anime vào hàng đợi, bấm Random là hiện ngay; hàng đợi tự nạp thêm ở nền.
-- **Không bao giờ xem**: trạng thái thứ 3. Bộ nào Đã xem hoặc Không bao giờ xem sẽ không hiện lại khi random. Vào Thư viện → Không xem để chuyển sang Đã xem / Chưa xem.
+- **Không bao giờ xem**: trạng thái thứ 3. Bộ nào Đã xem hoặc Không bao giờ xem sẽ không hiện lại khi random. Vào Thư viện → Không xem để chuyển sang Đã xem / Định xem.
 - **Tab Tìm kiếm** (tab thứ 3): gõ tên rồi bấm trạng thái ngay. Bấm lại đúng trạng thái đang chọn để bỏ.
 - **Pop-up nhiều mùa**: sau khi chọn trạng thái cho bộ vừa random, nếu còn mùa / OVA / movie / spin-off chưa đánh dấu thì hiện pop-up để chọn từng phần hoặc chọn cho tất cả.
 - **Tự random tiếp** sau khi chọn trạng thái (và đóng pop-up nếu có).

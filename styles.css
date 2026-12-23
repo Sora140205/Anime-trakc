@@ -322,3 +322,18 @@ body::after {
 .confirm-sheet p{margin:0 0 16px;font-size:12px;color:var(--muted);line-height:1.6}
 .confirm-sheet .sheet-actions{margin-top:0}
 .confirm-sheet .danger-btn.go{background:#5b2438;color:#ffd5e0}
+
+/* ===== v5.1: Lọc random + Hoàn tác ===== */
+.rand-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.filter-btn{flex:none;margin-top:2px;padding:8px 15px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--purple);font-size:12px;font-weight:700}
+.filter-btn.on{background:#44345f;border-color:var(--purple);color:#fff}
+.filter-label{font-size:10px;font-weight:800;letter-spacing:1.4px;color:var(--purple);margin:8px 0 9px}
+.chip-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.fchip{padding:8px 13px;border-radius:20px;border:1px solid var(--line);background:#2a2438;color:var(--text);font-size:12px;font-weight:600}
+.fchip.on{background:#44345f;border-color:var(--purple);color:#fff}
+.year-row{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.year-row select{flex:1;height:42px;border-radius:11px;border:1px solid var(--line);background:#2a2438;color:var(--text);padding:0 10px;font:inherit;font-size:13px}
+.year-row span{color:var(--muted);font-size:12px}
+.undo-note{display:flex;align-items:center;justify-content:center;gap:10px}
+.undo-note>span{min-width:0;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undo-link{flex:none;padding:6px 12px;border-radius:9px;border:1px solid #6c52a3;background:#44345f;color:#fff;font-size:11px;font-weight:700}

@@ -5,7 +5,7 @@ const QUEUE_KEY = 'soraphine-random-queue-v3';   // hàng đợi random tải tr
 const MEDIA_FIELDS = 'id title{romaji english userPreferred} coverImage{large extraLarge} format seasonYear startDate{year month day} episodes genres averageScore';
 const STATUS_TEXT = {
   watched: 'Đã thêm vào Đã xem',
-  unwatched: 'Đã lưu vào Chưa xem',
+  unwatched: 'Đã lưu vào Định xem',
   never: 'Sẽ không random bộ này nữa'
 };
 const REL_LABEL = {
@@ -22,8 +22,13 @@ function readJSON(key, fallback) {
 let db = readJSON(STORE, { items: {}, lastRandom: null });
 db.items = db.items || {};
 db.franchises = db.franchises || {};
-const DEFAULT_SETTINGS = { autoNext: true, seasonPopup: true, ratingPopup: true, titleLang: 'romaji' };
-db.settings = { ...DEFAULT_SETTINGS, ...(db.settings || {}) };
+function normalizeSettings(x) {
+  const out = { autoNext: true, seasonPopup: true, ratingPopup: true, titleLang: 'romaji', ...(x || {}) };
+  const f = (x && x.filter) || {};
+  out.filter = { formats: Array.isArray(f.formats) ? f.formats : [], genres: Array.isArray(f.genres) ? f.genres : [], yearFrom: Number(f.yearFrom) || 0, yearTo: Number(f.yearTo) || 0 };
+  return out;
+}
+db.settings = normalizeSettings(db.settings);
 let queue = readJSON(QUEUE_KEY, []);
 if (!Array.isArray(queue)) queue = [];
 
@@ -31,6 +36,8 @@ let current = null;          // anime đang hiện ở tab Random
 let filter = 'unwatched';    // tab đang chọn trong Thư viện
 let busy = false;            // đang random
 let locked = false;          // đang xử lý sau khi bấm trạng thái
+let lastAction = null, undoTimer = null;
+let filterVer = 0, poolPages = { key: '', lastPage: 100 }, fDraft = null;
 let filling = null;          // promise tải thêm hàng đợi
 let relState = null;         // popup nhiều mùa đang mở
 let rateState = null;        // popup chấm điểm đang mở
@@ -122,29 +129,59 @@ function setStatus(id, status) { // dùng trong Thư viện
   it.status = status;
   if (status !== 'watched') it.rating = null;
   persist();
-  toast(status === 'watched' ? 'Đã chuyển sang Đã xem' : status === 'never' ? 'Đã chuyển sang Không xem' : 'Đã chuyển sang Chưa xem');
+  toast(status === 'watched' ? 'Đã chuyển sang Đã xem' : status === 'never' ? 'Đã chuyển sang Không xem' : 'Đã chuyển sang Định xem');
 }
 
 /* ---------- random (có hàng đợi tải trước) ---------- */
 function preloadImages() { queue.slice(0, 3).forEach(a => { const src = a.imageXL || a.image; if (src) { const i = new Image(); i.src = src; } }); }
+const FORMAT_MAP = { TV: ['TV', 'TV_SHORT'], MOVIE: ['MOVIE'], OVA: ['OVA'], ONA: ['ONA'] };
+const FORMAT_LABEL = { TV: 'TV', MOVIE: 'Movie', OVA: 'OVA', ONA: 'ONA' };
+const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
+function filterActive() { const f = db.settings.filter; return !!(f.formats.length || f.genres.length || f.yearFrom || f.yearTo); }
+function yearOf(a) { return a.startKey && a.startKey < 99999999 ? Math.floor(a.startKey / 10000) : (typeof a.year === 'number' ? a.year : null); }
+function matchesFilter(a) {
+  const f = db.settings.filter;
+  if (f.formats.length && !f.formats.some(k => (FORMAT_MAP[k] || []).includes(a.format))) return false;
+  if (f.genres.length && !f.genres.every(g => (a.genres || []).includes(g))) return false;
+  const y = yearOf(a);
+  if (f.yearFrom && (y === null || y < f.yearFrom)) return false;
+  if (f.yearTo && (y === null || y > f.yearTo)) return false;
+  return true;
+}
+function randomArgs() {
+  const f = db.settings.filter, p = ['type:ANIME', 'isAdult:false', 'sort:POPULARITY_DESC'];
+  if (f.formats.length) p.push(`format_in:[${[...new Set(f.formats.flatMap(k => FORMAT_MAP[k] || []))].join(',')}]`);
+  if (f.genres.length) p.push(`genre_in:[${f.genres.map(g => JSON.stringify(g)).join(',')}]`);
+  if (f.yearFrom) p.push(`startDate_greater:${(f.yearFrom - 1) * 10000 + 1231}`);
+  if (f.yearTo) p.push(`startDate_lesser:${(f.yearTo + 1) * 10000 + 101}`);
+  return p.join(',');
+}
 function refill(minimum = 50) {
   if (filling) return filling;
-  filling = (async () => {
+  const ver = filterVer;
+  let p;
+  p = (async () => {
     try {
       for (let i = 0; i < 3 && queue.length < minimum; i++) {
-        const page = Math.floor(Math.random() * 100) + 1; // 100 trang x 50 = top 5.000 phổ biến
-        const data = await gql(`query($page:Int){Page(page:$page,perPage:50){media(type:ANIME,sort:POPULARITY_DESC,isAdult:false){${MEDIA_FIELDS}}}}`, { page });
+        const key = JSON.stringify(db.settings.filter);
+        const known = !filterActive() || poolPages.key === key;
+        const last = filterActive() ? poolPages.lastPage : 100; // 100 trang x 50 = top 5.000 phổ biến
+        const page = known ? Math.floor(Math.random() * last) + 1 : 1;
+        const data = await gql(`query($page:Int){Page(page:$page,perPage:50){pageInfo{lastPage}media(${randomArgs()}){${MEDIA_FIELDS}}}}`, { page });
+        if (ver !== filterVer) return; // bộ lọc đã đổi trong lúc tải
+        if (filterActive() && !known) poolPages = { key, lastPage: Math.max(1, Math.min(100, data.Page.pageInfo?.lastPage || 1)) };
         const have = new Set(queue.map(a => a.id));
-        const batch = shuffle(data.Page.media.map(normalize)).filter(a => !isExcluded(a.id) && !have.has(a.id));
+        const batch = shuffle(data.Page.media.map(normalize)).filter(a => !isExcluded(a.id) && !have.has(a.id) && matchesFilter(a));
         queue.push(...batch);
         saveQueue(); preloadImages();
       }
-    } finally { filling = null; }
+    } finally { if (filling === p) filling = null; }
   })();
-  return filling;
+  filling = p;
+  return p;
 }
 function cleanQueue() {
-  queue = queue.filter(a => !isExcluded(a.id) && String(a.id) !== String(db.lastRandom));
+  queue = queue.filter(a => !isExcluded(a.id) && String(a.id) !== String(db.lastRandom) && matchesFilter(a));
 }
 function setRandomLoading(on) {
   $('randomBtn').disabled = on;
@@ -156,7 +193,7 @@ async function nextRandom() {
   try {
     cleanQueue();
     if (!queue.length) { await refill(1); cleanQueue(); }
-    if (!queue.length) throw new Error('Không tìm được anime mới. Thử lại nhé.');
+    if (!queue.length) throw new Error(filterActive() ? 'Không tìm thấy bộ nào khớp bộ lọc. Thử nới bộ lọc nhé.' : 'Không tìm được anime mới. Thử lại nhé.');
     const chosen = queue.shift(); saveQueue();
     current = chosen; db.lastRandom = chosen.id; saveDb();
     showCurrent(chosen);
@@ -167,7 +204,7 @@ async function nextRandom() {
 }
 function showCurrent(a) {
   const saved = statusOf(a.id);
-  const savedText = saved === 'unwatched' ? 'Chưa xem' : saved === 'watched' ? 'Đã xem' : 'Không xem';
+  const savedText = saved === 'unwatched' ? 'Định xem' : saved === 'watched' ? 'Đã xem' : 'Không xem';
   $('randomStage').innerHTML = `<article class="anime-feature"><div class="cover-wrap"><img src="${esc(a.imageXL || a.image)}" alt="Poster ${esc(T(a))}"><button class="fav-btn" id="favBtn" aria-label="Yêu thích">☆</button></div><div class="feature-info"><h2>${esc(T(a))}</h2>${(() => { const alt = db.settings.titleLang === 'english' ? a.romaji : a.titleEn; return alt && alt !== T(a) ? `<div class="native-title">${esc(alt)}</div>` : ''; })()}<div class="chips">${a.genres.slice(0, 3).map(g => `<span class="chip">${esc(g)}</span>`).join('')}${saved ? `<span class="chip saved">Đang ở: ${savedText}</span>` : ''}</div><div class="feature-meta">${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập${a.score ? ' · AniList ' + (a.score / 10).toFixed(1) + '/10' : ''}</div></div></article>`;
   updateFavBtn();
   $('resultActions').classList.remove('hidden');
@@ -180,6 +217,7 @@ async function pick(status) {
   if (!current || locked || busy) return;
   locked = true; setActionsDisabled(true);
   const a = current;
+  const snap = { items: JSON.parse(JSON.stringify(db.items)), franchises: JSON.parse(JSON.stringify(db.franchises)) };
   setItem(a, status);
   toast(STATUS_TEXT[status]);
   if (status === 'watched') {
@@ -201,6 +239,25 @@ async function pick(status) {
   locked = false; setActionsDisabled(false);
   $('randomNote').textContent = db.settings.autoNext ? 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.' : 'Bấm Random khi muốn xem bộ khác.';
   if (db.settings.autoNext) await nextRandom(); else showCurrent(a);
+  lastAction = { snap, anime: a, next: db.settings.autoNext && current && current.id !== a.id ? current : null };
+  showUndo(`${STATUS_SHORT[status]}: ${T(a)}`);
+}
+const STATUS_SHORT = { watched: 'Đã xem', unwatched: 'Định xem', never: 'Không xem' };
+function showUndo(text) {
+  const mine = lastAction;
+  $('randomNote').innerHTML = `<span class="undo-note"><span>${esc(text)}</span><button class="undo-link" id="undoBtn">↶ Hoàn tác</button></span>`;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    if (lastAction === mine && $('undoBtn')) $('randomNote').textContent = db.settings.autoNext ? 'Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.' : 'Bấm Random khi muốn xem bộ khác.';
+  }, 8000);
+}
+function undoLast() {
+  const u = lastAction; if (!u || locked || busy) return;
+  lastAction = null; clearTimeout(undoTimer);
+  db.items = u.snap.items; db.franchises = u.snap.franchises;
+  if (u.next && !queue.some(x => x.id === u.next.id)) { queue.unshift(u.next); saveQueue(); } // bộ vừa hiện không bị mất
+  current = u.anime; db.lastRandom = u.anime.id;
+  persist(); showCurrent(u.anime); toast('Đã hoàn tác');
 }
 
 /* ---------- các mùa / OVA / spin-off ---------- */
@@ -352,7 +409,7 @@ function closeRelated() {
 }
 function statusButtons(id) {
   const st = statusOf(id);
-  return `<div class="status-btns">${[['unwatched', 'Chưa xem'], ['watched', 'Đã xem'], ['never', 'Không xem']].map(([k, t]) => `<button class="st-btn ${k}${st === k ? ' active' : ''}" data-id="${id}" data-st="${k}">${t}</button>`).join('')}</div>`;
+  return `<div class="status-btns">${[['unwatched', 'Định xem'], ['watched', 'Đã xem'], ['never', 'Không xem']].map(([k, t]) => `<button class="st-btn ${k}${st === k ? ' active' : ''}" data-id="${id}" data-st="${k}">${t}</button>`).join('')}</div>`;
 }
 function renderRelated() {
   if (!relState) return;
@@ -379,8 +436,8 @@ function renderLibrary() {
   const groups = groupsByStatus(filter).filter(g => [g.head.title, g.head.romaji, g.head.titleEn, ...g.members.flatMap(m => [m.title, m.romaji, m.titleEn])].filter(Boolean).join(' ').toLowerCase().includes(q));
   const actions = a => {
     if (a.status === 'unwatched') return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button class="mark-never" data-action="never" data-id="${a.id}">⊘ Không xem</button>`;
-    if (a.status === 'watched') return `<button data-action="unwatched" data-id="${a.id}">↶ Chưa xem</button><button class="rate-btn" data-action="rate" data-id="${a.id}">★ Chấm điểm</button>`;
-    return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button data-action="unwatched" data-id="${a.id}">↶ Chưa xem</button>`;
+    if (a.status === 'watched') return `<button data-action="unwatched" data-id="${a.id}">↶ Định xem</button><button class="rate-btn" data-action="rate" data-id="${a.id}">★ Chấm điểm</button>`;
+    return `<button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button data-action="unwatched" data-id="${a.id}">↶ Định xem</button>`;
   };
   $('libraryGrid').innerHTML = groups.map(g => {
     const h = g.head, multi = g.members.length > 1, avg = avgOf(g.members);
@@ -498,7 +555,7 @@ function renderStats() {
 function favoriteStatusButtons(id) {
   const st = statusOf(id);
   return `<div class="status-btns fav-two">
-    <button class="st-btn unwatched${st === 'unwatched' ? ' active' : ''}" data-id="${id}" data-st="unwatched">Chưa xem</button>
+    <button class="st-btn unwatched${st === 'unwatched' ? ' active' : ''}" data-id="${id}" data-st="unwatched">Định xem</button>
     <button class="st-btn watched${st === 'watched' ? ' active' : ''}" data-id="${id}" data-st="watched">Đã xem</button>
   </div>`;
 }
@@ -509,7 +566,7 @@ function renderFavorites() {
   $('favEmpty').classList.toggle('hidden', favs.length !== 0);
 }
 function renderAll() {
-  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); renderNews(); renderNewsDetail(); renderSettings(); updateFavBtn();
+  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); renderNews(); renderNewsDetail(); renderSettings(); renderFilterBtn(); updateFavBtn();
 }
 
 /* ---------- News: anime sắp ra mắt / mới lên sóng (từ AniList) ---------- */
@@ -606,7 +663,7 @@ function renderNews() {
   $('newsList').innerHTML = newsItems.map(n => {
     const b = newsBadge(n), saved = statusOf(n.id), ep = nextEpText(n);
     const meta = [n.format, n.episodes !== '—' ? n.episodes + ' tập' : '', n.studio].filter(Boolean).join(' · ');
-    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${saved ? `<span class="news-badge saved">${saved === 'unwatched' ? 'Chưa xem' : saved === 'watched' ? 'Đã xem' : 'Không xem'}</span>` : ''}</div></div></article>`;
+    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${saved ? `<span class="news-badge saved">${saved === 'unwatched' ? 'Định xem' : saved === 'watched' ? 'Đã xem' : 'Không xem'}</span>` : ''}</div></div></article>`;
   }).join('');
 }
 function openNews(id) {
@@ -722,6 +779,51 @@ $('rateList').addEventListener('click', e => {
 $('rateDone').addEventListener('click', closeRatings);
 $('rateModal').addEventListener('click', e => { if (e.target === $('rateModal')) closeRatings(); });
 
+/* ---------- Bộ lọc random ---------- */
+function renderFilterBtn() {
+  const f = db.settings.filter, n = f.formats.length + f.genres.length + ((f.yearFrom || f.yearTo) ? 1 : 0);
+  $('filterBtn').textContent = n ? `Lọc · ${n}` : 'Lọc'; $('filterBtn').classList.toggle('on', n > 0);
+}
+function renderFilter() {
+  if (!fDraft) return;
+  $('fFormats').innerHTML = Object.keys(FORMAT_MAP).map(k => `<button class="fchip${fDraft.formats.includes(k) ? ' on' : ''}" data-kind="formats" data-val="${k}">${FORMAT_LABEL[k]}</button>`).join('');
+  $('fGenres').innerHTML = GENRES.map(g => `<button class="fchip${fDraft.genres.includes(g) ? ' on' : ''}" data-kind="genres" data-val="${esc(g)}">${esc(g)}</button>`).join('');
+  $('fYearFrom').value = String(fDraft.yearFrom || 0); $('fYearTo').value = String(fDraft.yearTo || 0);
+}
+function openFilter() {
+  const f = db.settings.filter;
+  fDraft = { formats: [...f.formats], genres: [...f.genres], yearFrom: f.yearFrom, yearTo: f.yearTo };
+  renderFilter(); $('filterModal').classList.add('open'); $('filterModal').querySelector('.sheet').scrollTop = 0;
+}
+function closeFilter() { $('filterModal').classList.remove('open'); fDraft = null; }
+function applyFilter() {
+  let { yearFrom, yearTo } = fDraft;
+  if (yearFrom && yearTo && yearFrom > yearTo) [yearFrom, yearTo] = [yearTo, yearFrom];
+  db.settings.filter = { formats: fDraft.formats, genres: fDraft.genres, yearFrom, yearTo };
+  saveDb(); filterVer++; filling = null; queue = []; saveQueue(); poolPages = { key: '', lastPage: 100 };
+  renderFilterBtn(); closeFilter(); switchView('random'); nextRandom();
+}
+(() => { // danh sách năm cho 2 ô chọn
+  const y = new Date().getFullYear() + 1, o = ['<option value="0">Bất kỳ</option>'];
+  for (let i = y; i >= 1960; i--) o.push(`<option value="${i}">${i}</option>`);
+  $('fYearFrom').innerHTML = o.join(''); $('fYearTo').innerHTML = o.join('');
+})();
+$('filterBtn').addEventListener('click', openFilter);
+$('fFormats').addEventListener('click', e => toggleChip(e));
+$('fGenres').addEventListener('click', e => toggleChip(e));
+function toggleChip(e) {
+  const b = e.target.closest('.fchip'); if (!b || !fDraft) return;
+  const list = fDraft[b.dataset.kind], i = list.indexOf(b.dataset.val);
+  if (i >= 0) list.splice(i, 1); else list.push(b.dataset.val);
+  renderFilter();
+}
+$('fYearFrom').addEventListener('change', e => { if (fDraft) fDraft.yearFrom = Number(e.target.value); });
+$('fYearTo').addEventListener('change', e => { if (fDraft) fDraft.yearTo = Number(e.target.value); });
+$('fReset').addEventListener('click', () => { if (fDraft) { fDraft = { formats: [], genres: [], yearFrom: 0, yearTo: 0 }; renderFilter(); } });
+$('fApply').addEventListener('click', () => { if (fDraft) applyFilter(); });
+$('filterModal').addEventListener('click', e => { if (e.target === $('filterModal')) closeFilter(); });
+$('randomNote').addEventListener('click', e => { if (e.target.closest('#undoBtn')) undoLast(); });
+
 /* ---------- Cài đặt ---------- */
 const EMPTY_STAGE = $('randomStage').innerHTML;
 function renderSettings() {
@@ -748,7 +850,7 @@ function importData(data) {
     it.id = Number(it.id); db.items[it.id] = it; n++;
   }
   if (data.franchises && typeof data.franchises === 'object') Object.assign(db.franchises, data.franchises);
-  if (data.settings && typeof data.settings === 'object') db.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+  if (data.settings && typeof data.settings === 'object') db.settings = normalizeSettings(data.settings);
   persist(); renderSettings();
   toast(n ? `Đã nhập ${n} mục` : 'File không có mục nào dùng được');
 }

@@ -21,8 +21,13 @@
 
     <main>
       <section class="view active" id="view-random">
-        <h1>Hôm nay xem gì?</h1>
-        <p class="subhead">Để vũ trụ chọn một bộ anime cho bạn.</p>
+        <div class="rand-head">
+          <div>
+            <h1>Hôm nay xem gì?</h1>
+            <p class="subhead">Để vũ trụ chọn một bộ anime cho bạn.</p>
+          </div>
+          <button class="filter-btn" id="filterBtn">Lọc</button>
+        </div>
         <div class="random-stage" id="randomStage">
           <div class="empty-art"><div class="sparkle">✧</div><div class="empty-title">Một câu chuyện<br>đang chờ được tìm thấy</div><div class="empty-sub">Nhấn nút bên dưới để bắt đầu</div></div>
         </div>
@@ -31,7 +36,7 @@
           <div class="small-note" id="randomNote">Chọn trạng thái xong, app sẽ tự random bộ tiếp theo.</div>
         </div>
         <div class="result-actions hidden" id="resultActions">
-          <button class="secondary-btn" id="unwatchedBtn">＋ Chưa xem</button>
+          <button class="secondary-btn" id="unwatchedBtn">＋ Định xem</button>
           <button class="success-btn" id="watchedBtn">✓ Đã xem</button>
           <button class="never-btn" id="neverBtn">⊘ Không bao giờ xem</button>
         </div>
@@ -42,7 +47,7 @@
         <h1>Thư viện</h1>
         <p class="subhead">Những câu chuyện bạn đã lưu lại.</p>
         <div class="segmented">
-          <button class="segment active" data-filter="unwatched">Chưa xem <b id="unwatchedCount">0</b></button>
+          <button class="segment active" data-filter="unwatched">Định xem <b id="unwatchedCount">0</b></button>
           <button class="segment" data-filter="watched">Đã xem <b id="watchedCount">0</b></button>
           <button class="segment" data-filter="never">Không xem <b id="neverCount">0</b></button>
         </div>
@@ -76,11 +81,11 @@
         <div class="stats-grid">
           <div class="stat-card"><span>Tổng đã lưu</span><strong id="statTotal">0</strong><small>anime</small></div>
           <div class="stat-card"><span>Đã xem</span><strong id="statWatched">0</strong><small>hoàn thành / đã xem</small></div>
-          <div class="stat-card"><span>Chưa xem</span><strong id="statUnwatched">0</strong><small>trong watchlist</small></div>
+          <div class="stat-card"><span>Định xem</span><strong id="statUnwatched">0</strong><small>trong watchlist</small></div>
           <div class="stat-card"><span>Không bao giờ xem</span><strong id="statNever">0</strong><small>không hiện khi random</small></div>
           <div class="stat-card wide"><span>Điểm trung bình</span><strong id="statAverage">—</strong><small>trên 10</small></div>
         </div>
-        <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime đã xem + chưa xem.</p></div>
+        <div class="progress-card"><div class="progress-head"><strong>Tiến độ thư viện</strong><span id="progressLabel">0%</span></div><div class="progress-track"><div id="progressBar"></div></div><p>Anime đã xem trên tổng số anime đã xem + định xem.</p></div>
       </section>
 
       <section class="view" id="view-news">
@@ -198,12 +203,27 @@
         <h2 id="relTitle">Các phần liên quan</h2>
         <p class="subhead" id="relSub">Chọn trạng thái cho từng phần, hoặc áp dụng cho tất cả.</p>
         <div class="bulk-row">
-          <button class="st-btn unwatched" data-bulk="unwatched">Tất cả: Chưa xem</button>
+          <button class="st-btn unwatched" data-bulk="unwatched">Tất cả: Định xem</button>
           <button class="st-btn watched" data-bulk="watched">Tất cả: Đã xem</button>
           <button class="st-btn never" data-bulk="never">Tất cả: Không xem</button>
         </div>
         <div class="rel-list" id="relList"></div>
         <button class="primary-btn rel-done" id="relDone">XONG · CHẤM ĐIỂM</button>
+      </div>
+    </div>
+
+    <div class="modal" id="filterModal">
+      <div class="sheet">
+        <div class="eyebrow">RANDOM</div>
+        <h2>Bộ lọc</h2>
+        <p class="subhead">Chỉ random những bộ khớp bộ lọc. Để trống là không lọc.</p>
+        <div class="filter-label">LOẠI</div>
+        <div class="chip-row" id="fFormats"></div>
+        <div class="filter-label">THỂ LOẠI (phải có đủ các thể loại đã chọn)</div>
+        <div class="chip-row" id="fGenres"></div>
+        <div class="filter-label">NĂM PHÁT HÀNH</div>
+        <div class="year-row"><select id="fYearFrom" aria-label="Từ năm"></select><span>đến</span><select id="fYearTo" aria-label="Đến năm"></select></div>
+        <div class="sheet-actions"><button class="secondary-btn" id="fReset">Xóa lọc</button><button class="primary-btn" id="fApply">Áp dụng</button></div>
       </div>
     </div>
 
