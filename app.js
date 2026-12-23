@@ -418,6 +418,9 @@ function renderRelated() {
 
 /* ---------- Thư viện ---------- */
 function groupsByStatus(status) {
+  if (status !== 'watched') { // Định xem / Không xem: mỗi mùa là một thẻ riêng, đúng bìa và tên của nó
+    return Object.values(db.items).filter(it => it.status === status).map(it => ({ key: 'i' + it.id, members: [it], head: it }));
+  }
   const map = new Map();
   for (const it of Object.values(db.items)) {
     if (it.status !== status) continue;
@@ -542,13 +545,13 @@ function renderRatings() {
 }
 function renderStats() {
   const all = Object.values(db.items).filter(a => a.status);
-  const count = s => new Set(all.filter(a => a.status === s).map(fkey)).size;
+  const count = s => s === 'watched' ? new Set(all.filter(a => a.status === 'watched').map(fkey)).size : all.filter(a => a.status === s).length;
   const watched = count('watched'), unwatched = count('unwatched'), never = count('never');
   const gs = ratedGroups();
   const avg = gs.length ? (gs.reduce((s, g) => s + g.avg, 0) / gs.length).toFixed(1) : '—';
   const base = watched + unwatched;
   const pct = base ? Math.min(100, Math.round(watched / base * 100)) : 0;
-  $('statTotal').textContent = new Set(all.map(fkey)).size; $('statWatched').textContent = watched;
+  $('statTotal').textContent = new Set(all.map(a => a.status === 'watched' ? fkey(a) : 'i' + a.id)).size; $('statWatched').textContent = watched;
   $('statUnwatched').textContent = unwatched; $('statNever').textContent = never;
   $('statAverage').textContent = avg; $('progressLabel').textContent = pct + '%'; $('progressBar').style.width = pct + '%';
 }

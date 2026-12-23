@@ -16,7 +16,7 @@
 - **Tab Yêu thích**: xem lại các bộ đã đánh dấu sao, đổi trạng thái hoặc bỏ sao.
 - **Tab News** (thay Đánh giá ở thanh dưới): anime sắp ra mắt, mới lên sóng và đang hot, lấy từ AniList. Bấm một bộ để xem mô tả, ngày chiếu, trailer, rồi thêm vào Định xem / Yêu thích ngay. Tin được lưu tạm 3 giờ để mở nhanh và dùng được khi mất mạng.
 - Đánh giá không còn ở thanh dưới nữa, vẫn vào được từ menu bên trái.
-- **Gộp các mùa thành một bộ**: mùa, OVA, movie, spin-off của cùng một bộ được tính là 1 trong Thư viện, Thống kê và Đánh giá. Bìa và tên của cả bộ lấy theo mùa đầu tiên. Thư viện hiện một thẻ cho cả bộ, bấm "Xem N phần" để đổi trạng thái hoặc chấm điểm từng phần. Điểm của bộ là trung bình các phần đã chấm. App tự gộp các bộ đã lưu từ trước khi có mạng, hoặc bấm "Gộp lại các bộ đã lưu" trong Cài đặt.
+- **Gộp các mùa thành một bộ**: mùa, OVA, movie, spin-off của cùng một bộ được tính là 1 ở tab Đã xem, Thống kê (Đã xem) và Đánh giá. Tab Định xem và Không xem vẫn hiện từng mùa riêng. Bìa và tên của cả bộ lấy theo mùa đầu tiên. Thư viện hiện một thẻ cho cả bộ, bấm "Xem N phần" để đổi trạng thái hoặc chấm điểm từng phần. Điểm của bộ là trung bình các phần đã chấm. App tự gộp các bộ đã lưu từ trước khi có mạng, hoặc bấm "Gộp lại các bộ đã lưu" trong Cài đặt.
 - **Tab Cài đặt**: để dành, sẽ thêm tùy chọn ở các bản sau.
 
 ---
