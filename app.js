@@ -151,7 +151,7 @@ function completeWatching(a, total) { // xem hết tập cuối: chuyển sang �
 function applyProgress(a, n) {
   const total = totalEps(a);
   if (total && n >= total) { completeWatching(a, total); return; }
-  setItem(a, 'watching'); db.items[a.id].progress = n; persist();
+  setItem(a, 'watching'); db.items[a.id].progress = n; db.items[a.id].progressAt = Date.now(); persist();
   toast(`Đang xem · Tập ${n}${total ? '/' + total : ''}`);
 }
 function plusEpisode(id) {
@@ -164,12 +164,14 @@ async function editEpisode(id) {
   if (r === null) return;
   if (typeof r === 'object') setStatus(id, r.switch); else applyProgress(it, r);
 }
-function toggleStatus(a, status) {
+function toggleStatus(a, status, { rate = true } = {}) {
   if (status === 'watching' && statusOf(a.id) !== 'watching') {
     askEpisode(a, { initial: db.items[a.id]?.progress ?? 1 }).then(r => { if (typeof r === 'number') applyProgress(a, r); });
     return;
   }
-  if (statusOf(a.id) === status) clearStatus(a.id); else setItem(a, status);
+  if (statusOf(a.id) === status) { clearStatus(a.id); return; }
+  setItem(a, status);
+  if (status === 'watched' && rate && db.settings.ratingPopup) openRatings([db.items[a.id]], false);
 }
 function setStatus(id, status) { // dùng trong Thư viện
   const it = db.items[id]; if (!it) return;
@@ -679,7 +681,7 @@ function renderFavorites() {
   $('favEmpty').classList.toggle('hidden', favs.length !== 0);
 }
 function renderAll() {
-  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); renderNews(); renderNewsDetail(); renderSettings(); renderFilterBtn(); updateFavBtn();
+  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); renderNews(); renderNewsDetail(); renderSettings(); renderFilterBtn(); renderContinue(); updateFavBtn();
 }
 
 /* ---------- News: anime sắp ra mắt / mới lên sóng (từ AniList) ---------- */
@@ -688,11 +690,12 @@ const NEWS_TTL = 3 * 60 * 60 * 1000; // 3 giờ
 const NEWS_FIELDS = 'id isAdult siteUrl title{romaji english userPreferred} coverImage{large extraLarge} bannerImage format status seasonYear startDate{year month day} episodes duration genres averageScore popularity description(asHtml:false) studios(isMain:true){nodes{name}} nextAiringEpisode{episode airingAt} trailer{id site}';
 const NEWS_FORMATS = '[TV,TV_SHORT,MOVIE,ONA,OVA]';
 const NEWS_TABS = {
+  mine: { note: 'Các bộ trong Đang xem, Định xem và Yêu thích của bạn đang chiếu hoặc sắp ra mắt.' },
   upcoming: { note: 'Những bộ sắp ra mắt được quan tâm nhiều nhất.', args: `status:NOT_YET_RELEASED,sort:POPULARITY_DESC` },
   new: { note: 'Những bộ vừa lên sóng trong 60 ngày qua.', args: `status:RELEASING,startDate_greater:$since,sort:POPULARITY_DESC` },
   hot: { note: 'Những bộ đang chiếu được xem nhiều nhất lúc này.', args: `status:RELEASING,sort:TRENDING_DESC` }
 };
-let newsTab = 'upcoming', newsCache = readJSON(NEWS_KEY, {}), newsItems = [], newsLoading = 0, newsOpenId = null;
+let newsTab = 'mine', newsCache = readJSON(NEWS_KEY, {}), newsItems = [], newsLoading = 0, newsOpenId = null;
 
 function todayInt(offsetDays = 0) {
   const d = new Date(); d.setDate(d.getDate() + offsetDays);
@@ -742,6 +745,9 @@ function nextEpText(n) {
   return `Tập ${n.nextEp} · ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 function updateNewsNote(tab) {
+  if (tab === 'mine' && !newsItems.length && newsCache.mine && newsCache.mine.key === mineIds().join(',')) {
+    $('newsNote').textContent = mineIds().length ? 'Chưa có bộ nào của bạn đang chiếu hoặc sắp ra mắt.' : 'Thêm bộ vào Đang xem, Định xem hoặc Yêu thích, tin về chúng sẽ hiện ở đây.'; return;
+  }
   const c = newsCache[tab], d = c ? new Date(c.t) : null;
   $('newsNote').textContent = NEWS_TABS[tab].note + (d ? ` · Cập nhật ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '');
 }
@@ -750,18 +756,25 @@ async function loadNews(tab = newsTab, force = false) {
   document.querySelectorAll('.chip-tab').forEach(b => b.classList.toggle('active', b.dataset.news === tab));
   const cached = newsCache[tab];
   newsItems = cached?.items || [];
+  const key = tab === 'mine' ? mineIds().join(',') : '', ttl = tab === 'mine' ? 60 * 60 * 1000 : NEWS_TTL;
+  if (tab === 'mine' && cached && cached.key !== key) newsItems = []; // danh sách của bạn đã đổi
   renderNews(); updateNewsNote(tab);
-  if (!force && cached && Date.now() - cached.t < NEWS_TTL) return;
+  if (!force && cached && Date.now() - cached.t < ttl && cached.key === key) return;
+  if (tab === 'mine' && !key) { newsCache[tab] = { t: Date.now(), items: [], key }; newsItems = []; renderNews(); updateNewsNote(tab); return; }
   const token = ++newsLoading, btn = $('newsRefresh');
   btn.disabled = true; btn.textContent = 'Đang làm mới...';
   if (!newsItems.length) $('newsNote').textContent = 'Đang tải tin mới...';
   try {
-    const useSince = NEWS_TABS[tab].args.includes('$since'); // GraphQL không cho khai báo biến mà không dùng
-    const q = `query${useSince ? '($since:FuzzyDateInt)' : ''}{Page(page:1,perPage:30){media(type:ANIME,isAdult:false,format_in:${NEWS_FORMATS},${NEWS_TABS[tab].args}){${NEWS_FIELDS}}}}`;
-    const data = await gql(q, useSince ? { since: todayInt(-60) } : {});
+    let items;
+    if (tab === 'mine') items = await fetchMine();
+    else {
+      const useSince = NEWS_TABS[tab].args.includes('$since'); // GraphQL không cho khai báo biến mà không dùng
+      const q = `query${useSince ? '($since:FuzzyDateInt)' : ''}{Page(page:1,perPage:30){media(type:ANIME,isAdult:false,format_in:${NEWS_FORMATS},${NEWS_TABS[tab].args}){${NEWS_FIELDS}}}}`;
+      const data = await gql(q, useSince ? { since: todayInt(-60) } : {});
+      items = data.Page.media.filter(m => !m.isAdult).map(normalizeNews);
+    }
     if (token !== newsLoading) return;
-    const items = data.Page.media.filter(m => !m.isAdult).map(normalizeNews);
-    newsCache[tab] = { t: Date.now(), items };
+    newsCache[tab] = { t: Date.now(), items, key };
     try { localStorage.setItem(NEWS_KEY, JSON.stringify(newsCache)); } catch {}
     if (newsTab === tab) { newsItems = items; renderNews(); updateNewsNote(tab); }
     if (force) toast(items.length ? 'Đã cập nhật tin mới' : 'Chưa có tin nào ở mục này');
@@ -772,11 +785,43 @@ async function loadNews(tab = newsTab, force = false) {
     if (token === newsLoading) { btn.disabled = false; btn.textContent = '↻ Làm mới'; }
   }
 }
+function mineIds() {
+  return [...new Set(Object.values(db.items).filter(it => it.status === 'watching' || it.status === 'unwatched' || it.favorite).map(it => it.id))].sort((a, b) => a - b);
+}
+function eventTime(n) {
+  if (n.nextAt) return n.nextAt * 1000;
+  const d = n.sd || {};
+  return d.year ? new Date(d.year, (d.month || 1) - 1, d.day || 1).getTime() : Infinity;
+}
+async function fetchMine() {
+  const ids = mineIds(), out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const data = await gql(`query($ids:[Int]){Page(page:1,perPage:50){media(id_in:$ids,type:ANIME){${NEWS_FIELDS}}}}`, { ids: ids.slice(i, i + 50) });
+    out.push(...data.Page.media.filter(m => !m.isAdult && (m.status === 'RELEASING' || m.status === 'NOT_YET_RELEASED')).map(normalizeNews));
+  }
+  return out.sort((a, b) => eventTime(a) - eventTime(b));
+}
+function countdownText(n) {
+  if (!n.nextAt || !n.nextEp) return '';
+  const diff = n.nextAt * 1000 - Date.now();
+  if (diff <= 0) return `Tập ${n.nextEp} · sắp chiếu`;
+  const h = Math.floor(diff / 3600000), d = Math.floor(h / 24);
+  return `Tập ${n.nextEp} · còn ${h < 24 ? Math.max(1, h) + ' giờ' : d + ' ngày'}`;
+}
+function unseenAired(n) { // số tập đã chiếu mà bạn chưa xem (chỉ với bộ Đang xem)
+  const it = db.items[n.id];
+  return it && it.status === 'watching' && n.nextEp ? Math.max(0, (n.nextEp - 1) - (it.progress || 0)) : 0;
+}
+function savedLabel(id) {
+  const it = db.items[id]; if (!it || !it.status) return '';
+  const t = totalEps(it);
+  return STATUS_SHORT[it.status] + (it.status === 'watching' ? ` · Tập ${it.progress || 0}${t ? '/' + t : ''}` : '');
+}
 function renderNews() {
   $('newsList').innerHTML = newsItems.map(n => {
-    const b = newsBadge(n), saved = statusOf(n.id), ep = nextEpText(n);
+    const b = newsBadge(n), saved = savedLabel(n.id), ep = newsTab === 'mine' ? countdownText(n) : nextEpText(n), unseen = unseenAired(n), fav = !!db.items[n.id]?.favorite;
     const meta = [n.format, n.episodes !== '—' ? n.episodes + ' tập' : '', n.studio].filter(Boolean).join(' · ');
-    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${saved ? `<span class="news-badge saved">${STATUS_SHORT[saved]}</span>` : ''}</div></div></article>`;
+    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${unseen ? `<span class="news-badge new">Còn ${unseen} tập chưa xem</span>` : ''}${saved ? `<span class="news-badge saved">${esc(saved)}</span>` : ''}${fav ? '<span class="news-badge fav">★</span>' : ''}</div></div></article>`;
   }).join('');
 }
 function openNews(id) {
@@ -851,7 +896,7 @@ $('searchList').addEventListener('click', e => {
 });
 $('relList').addEventListener('click', e => {
   const b = e.target.closest('button[data-st]'); if (!b || !relState) return;
-  const a = relState.rel.find(x => String(x.id) === b.dataset.id); if (a) toggleStatus(a, b.dataset.st);
+  const a = relState.rel.find(x => String(x.id) === b.dataset.id); if (a) toggleStatus(a, b.dataset.st, { rate: false });
 });
 document.querySelectorAll('[data-bulk]').forEach(b => b.addEventListener('click', () => {
   if (!relState) return;
@@ -895,6 +940,28 @@ $('rateList').addEventListener('click', e => {
 });
 $('rateDone').addEventListener('click', closeRatings);
 $('rateModal').addEventListener('click', e => { if (e.target === $('rateModal')) closeRatings(); });
+
+/* ---------- Tiếp tục xem ---------- */
+function watchingList() {
+  return Object.values(db.items).filter(it => it.status === 'watching').sort((a, b) => (b.progressAt || b.statusAt || 0) - (a.progressAt || a.statusAt || 0));
+}
+function renderContinue() {
+  const list = watchingList();
+  $('contBtn').textContent = '▶ ' + list.length; $('contBtn').classList.toggle('hidden', list.length === 0);
+  if (!$('continueModal').classList.contains('open')) return;
+  if (!list.length) { $('continueModal').classList.remove('open'); return; }
+  $('contList').innerHTML = list.map(a => {
+    const t = totalEps(a), p = a.progress || 0;
+    return `<div class="rel-item"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(T(a))}</strong><small>Tập ${p}${t ? '/' + t : ''}</small><span class="prog-bar"><i style="width:${t ? Math.min(100, Math.round(p / t * 100)) : 0}%"></i></span></div></div><div class="status-btns fav-two"><button class="st-btn plus" data-plus="${a.id}">＋1 tập</button><button class="st-btn" data-editep="${a.id}">✎ Sửa tập</button></div></div>`;
+  }).join('');
+}
+$('contBtn').addEventListener('click', () => { $('continueModal').classList.add('open'); renderContinue(); $('continueModal').querySelector('.sheet').scrollTop = 0; });
+$('contList').addEventListener('click', e => {
+  const p = e.target.closest('button[data-plus]'); if (p) { plusEpisode(p.dataset.plus); return; }
+  const ed = e.target.closest('button[data-editep]'); if (ed) editEpisode(ed.dataset.editep);
+});
+$('contDone').addEventListener('click', () => $('continueModal').classList.remove('open'));
+$('continueModal').addEventListener('click', e => { if (e.target === $('continueModal')) $('continueModal').classList.remove('open'); });
 
 /* ---------- Bộ lọc random ---------- */
 function renderFilterBtn() {

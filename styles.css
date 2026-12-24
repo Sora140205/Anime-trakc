@@ -370,3 +370,12 @@ body::after {
 .sort-opt{display:flex;align-items:center;justify-content:space-between;padding:14px 14px;border-radius:12px;border:1px solid var(--line);background:#2a2438;color:var(--text);font-size:13px;font-weight:600;text-align:left}
 .sort-opt.active{background:#44345f;border-color:var(--purple);color:#fff}
 .sort-opt i{font-style:normal;color:var(--purple)}
+
+/* ===== News "Của bạn" + Tiếp tục xem ===== */
+.rand-btns{display:flex;gap:6px;flex:none;margin-top:2px}
+.rand-btns .filter-btn{margin-top:0}
+.cont-btn{color:#9cc4ff;border-color:#3b5f93;background:#1d2f4a}
+.news-badge.new{background:#1d2f4a;border-color:#3b5f93;color:#9cc4ff}
+.news-badge.fav{border-color:#ffd16677;color:#ffd166}
+.st-btn.plus{background:#1d2f4a;border-color:#3b5f93;color:#9cc4ff}
+.result-top .prog-bar{margin:6px 0 0;width:100%}

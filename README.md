@@ -1,3 +1,12 @@
+# Soraphine Anime Tracker v8
+
+## Mới ở v8
+- **News → Của bạn**: các bộ trong Đang xem, Định xem và Yêu thích của bạn mà đang chiếu hoặc sắp ra mắt, xếp theo thời điểm gần nhất, kèm đếm ngược tập tiếp theo ("Tập 6 · còn 2 ngày") và nhãn "Còn N tập chưa xem" cho bộ Đang xem. Đây là mục mở sẵn khi vào tab News.
+- **Random → ▶ N (Tiếp tục xem)**: nút cạnh nút Lọc, mở danh sách các bộ Đang xem với nút ＋1 tập và sửa tập ngay tại đó.
+- **Sửa lỗi**: bấm Đã xem ở Tìm kiếm (và News, Yêu thích, danh sách các phần) giờ cũng hiện bảng chấm điểm. Có thể tắt ở Cài đặt → Pop-up chấm điểm.
+
+---
+
 # Soraphine Anime Tracker v7
 
 ## Mới ở v7: sắp xếp và lọc Thư viện

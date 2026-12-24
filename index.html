@@ -26,7 +26,7 @@
             <h1>Hôm nay xem gì?</h1>
             <p class="subhead">Để vũ trụ chọn một bộ anime cho bạn.</p>
           </div>
-          <button class="filter-btn" id="filterBtn">Lọc</button>
+          <div class="rand-btns"><button class="filter-btn cont-btn hidden" id="contBtn">▶ 0</button><button class="filter-btn" id="filterBtn">Lọc</button></div>
         </div>
         <div class="random-stage" id="randomStage">
           <div class="empty-art"><div class="sparkle">✧</div><div class="empty-title">Một câu chuyện<br>đang chờ được tìm thấy</div><div class="empty-sub">Nhấn nút bên dưới để bắt đầu</div></div>
@@ -98,7 +98,8 @@
         <h1>News</h1>
         <p class="subhead">Anime sắp ra mắt và mới lên sóng, cập nhật từ AniList.</p>
         <div class="chip-tabs" id="newsTabs">
-          <button class="chip-tab active" data-news="upcoming">Sắp ra mắt</button>
+          <button class="chip-tab active" data-news="mine">Của bạn</button>
+          <button class="chip-tab" data-news="upcoming">Sắp ra mắt</button>
           <button class="chip-tab" data-news="new">Mới lên sóng</button>
           <button class="chip-tab" data-news="hot">Đang hot</button>
         </div>
@@ -155,7 +156,7 @@
           <div class="small-note" id="groupStatus"></div>
         </div>
 
-        <div class="about-row"><span>Phiên bản app</span><b>v7</b></div>
+        <div class="about-row"><span>Phiên bản app</span><b>v8</b></div>
       </section>
     </main>
 <nav class="bottom-nav">
@@ -199,7 +200,7 @@
         <button class="drawer-item" data-view="favorites"><i class="d-ico">★</i><span>Yêu thích</span><b id="favCount">0</b></button>
         <button class="drawer-item" data-view="settings"><i class="d-ico">⚙</i><span>Cài đặt</span></button>
       </nav>
-      <div class="drawer-foot">Soraphine Anime Tracker · v7</div>
+      <div class="drawer-foot">Soraphine Anime Tracker · v8</div>
     </aside>
 
     <div class="modal" id="relatedModal">
@@ -229,6 +230,16 @@
         <div class="filter-label">NĂM PHÁT HÀNH</div>
         <div class="year-row"><select id="fYearFrom" aria-label="Từ năm"></select><span>đến</span><select id="fYearTo" aria-label="Đến năm"></select></div>
         <div class="sheet-actions"><button class="secondary-btn" id="fReset">Xóa lọc</button><button class="primary-btn" id="fApply">Áp dụng</button></div>
+      </div>
+    </div>
+
+    <div class="modal" id="continueModal">
+      <div class="sheet">
+        <div class="eyebrow">ĐANG XEM</div>
+        <h2>Tiếp tục xem</h2>
+        <p class="subhead">Bấm ＋1 tập sau khi xem xong một tập.</p>
+        <div class="rel-list" id="contList"></div>
+        <button class="primary-btn rel-done" id="contDone">XONG</button>
       </div>
     </div>
 
