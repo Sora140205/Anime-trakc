@@ -107,6 +107,24 @@ function clearStatus(id) { // bỏ trạng thái nhưng giữ Yêu thích
   const it = db.items[id]; if (!it) return;
   if (it.favorite) { delete it.status; delete it.rating; persist(); } else removeItem(id);
 }
+function removeFromLibrary(ids) {
+  let n = 0;
+  for (const id of ids) {
+    const it = db.items[id]; if (!it) continue; n++;
+    if (it.favorite) { delete it.status; delete it.rating; delete it.progress; delete it.statusAt; delete it.progressAt; } // vẫn giữ trong Yêu thích
+    else delete db.items[id];
+  }
+  persist(); toast(n > 1 ? `Đã xóa ${n} phần khỏi thư viện` : 'Đã xóa khỏi thư viện');
+}
+function confirmDelete(ids, label) {
+  ids = ids.filter(id => db.items[id]); if (!ids.length) return;
+  const fav = ids.some(id => db.items[id].favorite);
+  askConfirm({
+    title: 'Xóa khỏi thư viện?',
+    text: `${ids.length > 1 ? `Xóa ${ids.length} phần của "${label}"` : `Xóa "${label}"`} khỏi thư viện, kèm điểm và tiến độ đã lưu.${fav ? ' Bộ yêu thích vẫn nằm trong danh sách Yêu thích.' : ''}`,
+    ok: 'Xóa', danger: true, onOk: () => removeFromLibrary(ids)
+  });
+}
 function unfavorite(id) {
   const it = db.items[id]; if (!it) return;
   it.favorite = false; delete it.favAt;
@@ -374,7 +392,8 @@ async function fetchRelated(rootId) {
 
 /* ---------- gộp các mùa thành một "bộ" ---------- */
 function fkey(it) { return String(it.franchise || it.id); }
-function yearKey(a) { return typeof a.year === 'number' ? a.year * 10000 + 101 : 99999999; }
+function yearKey(a) { return typeof a.year === 'number' ? a.year * 10000 + 1232 : 99999999; } // 1232 = chỉ biết năm, luôn xếp sau ngày thật của cùng năm
+function isPreciseKey(k) { return typeof k === 'number' && k < 99999999 && k % 10000 !== 1232; }
 function seqKey(a) { return a.startKey ?? yearKey(a); }
 function bySeq(a, b) { return seqKey(a) - seqKey(b) || a.id - b.id; }
 function fromDb(id) { const it = db.items[id]; return it ? { id: it.id, title: it.title, romaji: it.romaji, titleEn: it.titleEn, image: it.image, format: it.format, year: it.year, startKey: it.startKey } : null; }
@@ -382,12 +401,15 @@ function pickRoot(c) { // mùa đầu tiên (ưu tiên TV) làm gốc: bìa và 
   const tv = c.filter(n => n.format === 'TV' || n.format === 'TV_SHORT');
   return (tv.length ? tv : c).reduce((b, n) => seqKey(n) < seqKey(b) || (seqKey(n) === seqKey(b) && n.id < b.id) ? n : b);
 }
-function applyComponent(compIds, info) {
+function applyComponent(compIds, info, ignoreOld = false) {
   const nodes = [...compIds].map(id => info.get(id) || fromDb(id)).filter(Boolean);
   const oldGroups = new Set();
   for (const id of compIds) { const f = db.items[id]?.franchise; if (f) oldGroups.add(String(f)); }
   const cand = [...nodes];
-  for (const g of oldGroups) if (db.franchises[g]) cand.push(db.franchises[g]);
+  if (!ignoreOld) for (const g of oldGroups) { // bản ghi cũ chỉ dùng khi có ngày chính xác
+    const r = db.franchises[g];
+    if (r && isPreciseKey(r.startKey) && !nodes.some(n => n.id === r.id)) cand.push(r);
+  }
   if (!cand.length) return;
   const root = pickRoot(cand), gid = String(root.id);
   db.franchises[gid] = { id: root.id, title: root.title, romaji: root.romaji || '', titleEn: root.titleEn || '', image: root.image, format: root.format, year: root.year, startKey: root.startKey };
@@ -405,29 +427,33 @@ function groupFrom(a, rel) { // dùng ngay dữ liệu pop-up vừa tải
   persist();
 }
 let grouping = false, groupTimer = null, groupFailAt = 0;
-function needsGrouping() { return Object.values(db.items).some(it => !it.franchise || it.titleEn === undefined); }
+function needsGrouping() { return Object.values(db.items).some(it => !it.franchise || it.titleEn === undefined || it.startKey === undefined); }
 function scheduleGrouping() {
   if (groupTimer || grouping || !needsGrouping() || Date.now() - groupFailAt < 60000) return;
   groupTimer = setTimeout(() => { groupTimer = null; groupPending(); }, 2000);
 }
-async function groupIds(ids) {
+async function groupIds(ids, ignoreOld = false) {
   grouping = true;
   try {
     const { info, adj } = await crawl(ids);
-    for (const id of ids) { const it = db.items[id]; if (it && it.titleEn === undefined) it.titleEn = info.get(id)?.titleEn || ''; }
+    for (const id of ids) {
+      const it = db.items[id], inf = info.get(id); if (!it) continue;
+      if (it.titleEn === undefined) it.titleEn = inf?.titleEn || '';
+      if (inf && isPreciseKey(inf.startKey)) it.startKey = inf.startKey; // bổ sung ngày chiếu chính xác
+    }
     const seen = new Set(); let comps = 0;
     for (const id of ids) {
       if (seen.has(id)) continue;
       const comp = componentOf(id, adj); comp.add(id);
       comp.forEach(x => seen.add(x));
-      applyComponent(comp, info); comps++;
+      applyComponent(comp, info, ignoreOld); comps++;
     }
     pruneFranchises(); saveDb(); renderAll();
     return comps;
   } finally { grouping = false; }
 }
 async function groupPending() {
-  const ids = Object.values(db.items).filter(it => !it.franchise || it.titleEn === undefined).map(it => it.id);
+  const ids = Object.values(db.items).filter(it => !it.franchise || it.titleEn === undefined || it.startKey === undefined).map(it => it.id);
   if (!ids.length || grouping) return;
   try {
     const comps = await groupIds(ids);
@@ -441,7 +467,7 @@ async function regroupAll() {
   if (grouping) { st.textContent = 'Đang gộp, đợi một chút...'; return; }
   btn.disabled = true; st.textContent = 'Đang gộp... (cần mạng)';
   try {
-    await groupIds(ids);
+    await groupIds(ids, true);
     const n = new Set(Object.values(db.items).map(fkey)).size;
     st.textContent = `Xong: ${ids.length} phần nằm trong ${n} bộ.`;
   } catch (e) { st.textContent = e.message || 'Không gộp được, thử lại sau.'; }
@@ -557,8 +583,9 @@ function renderLibrary() {
     const h = g.head, multi = g.members.length > 1, avg = avgOf(g.members);
     const act = multi ? `<button class="mark-more" data-action="open" data-fk="${esc(g.key)}">▾ Xem ${g.members.length} phần</button>` : actions(g.members[0]);
     const fm = g.members[0], favAny = g.members.some(x => x.favorite);
+    const delBtn = `<button class="del-btn" ${multi ? `data-del-fk="${esc(g.key)}"` : `data-del-id="${fm.id}"`} aria-label="Xóa khỏi thư viện">🗑</button>`;
     const favBtn = `<button class="fav-btn${favAny ? ' on' : ''}" ${multi ? `data-fav-fk="${esc(g.key)}"` : `data-fav-id="${fm.id}"`} aria-label="Yêu thích">${favAny ? '★' : '☆'}</button>`;
-    return `<article class="anime-card"><div class="cover-wrap"><img src="${esc(h.image)}" alt="" loading="lazy">${favBtn}</div><div class="anime-card-body"><h3>${esc(T(h))}</h3><p>${esc(h.format)} · ${esc(h.year)}${multi ? ' · ' + g.members.length + ' phần' : ''}</p>${!multi && g.members[0].id !== h.id ? `<p class="card-sub">${esc(T(g.members[0]))}</p>` : ''}${!multi ? prog(g.members[0]) : ''}<div class="card-actions">${act}</div>${avg !== null ? `<p style="margin-top:8px;color:#c4a6ff">★ ${fmtAvg(avg)}/10</p>` : ''}</div></article>`;
+    return `<article class="anime-card"><div class="cover-wrap"><img src="${esc(h.image)}" alt="" loading="lazy">${delBtn}${favBtn}</div><div class="anime-card-body"><h3>${esc(T(h))}</h3><p>${esc(h.format)} · ${esc(h.year)}${multi ? ' · ' + g.members.length + ' phần' : ''}</p>${!multi && g.members[0].id !== h.id ? `<p class="card-sub">${esc(T(g.members[0]))}</p>` : ''}${!multi ? prog(g.members[0]) : ''}<div class="card-actions">${act}</div>${avg !== null ? `<p style="margin-top:8px;color:#c4a6ff">★ ${fmtAvg(avg)}/10</p>` : ''}</div></article>`;
   }).join('');
   $('libraryEmpty').innerHTML = (q || lg.length) ? 'Không có bộ nào khớp.<br><span>Thử đổi từ khóa hoặc bỏ lọc thể loại.</span>' : 'Chưa có anime nào ở đây.<br><span>Hãy random một bộ rồi lưu vào thư viện nhé.</span>';
   $('libraryEmpty').classList.toggle('hidden', groups.length !== 0);
@@ -581,7 +608,7 @@ function renderFranchise() {
   const head = db.franchises[frKey] || ms[0];
   $('frTitle').textContent = T(head);
   $('frSub').textContent = `${ms.length} phần đã lưu trong bộ này. Chạm vào trạng thái để đổi.`;
-  $('frList').innerHTML = ms.map(a => `<div class="rel-item"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(T(a))}</strong><small>${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập</small></div><div class="row-actions">${a.status === 'watched' ? `<button class="rate-mini" data-rate="${a.id}">${a.rating ? '★ ' + a.rating + '/10' : '☆ Chấm'}</button>` : ''}<button class="fav-remove" data-fav-id="${a.id}" aria-label="Yêu thích">${a.favorite ? '★' : '☆'}</button></div></div>${statusButtons(a.id)}</div>`).join('');
+  $('frList').innerHTML = ms.map(a => `<div class="rel-item"><div class="result-top"><img src="${esc(a.image)}" alt="" loading="lazy"><div><strong>${esc(T(a))}</strong><small>${esc(a.format)} · ${esc(a.year)} · ${esc(a.episodes)} tập</small></div><div class="row-actions"><button class="del-mini" data-del-id="${a.id}" aria-label="Xóa khỏi thư viện">🗑</button>${a.status === 'watched' ? `<button class="rate-mini" data-rate="${a.id}">${a.rating ? '★ ' + a.rating + '/10' : '☆ Chấm'}</button>` : ''}<button class="fav-remove" data-fav-id="${a.id}" aria-label="Yêu thích">${a.favorite ? '★' : '☆'}</button></div></div>${statusButtons(a.id)}</div>`).join('');
 }
 
 /* ---------- Tìm kiếm ---------- */
@@ -873,6 +900,12 @@ $('watchingBtn').addEventListener('click', () => pick('watching'));
 $('neverBtn').addEventListener('click', () => pick('never'));
 $('librarySearch').addEventListener('input', renderLibrary);
 $('libraryGrid').addEventListener('click', e => {
+  const del = e.target.closest('button[data-del-id], button[data-del-fk]');
+  if (del) {
+    if (del.dataset.delFk) { const g = groupsByStatus(filter).find(x => x.key === del.dataset.delFk); if (g) confirmDelete(g.members.map(m => m.id), T(g.head)); }
+    else { const it = db.items[del.dataset.delId]; if (it) confirmDelete([it.id], T(it)); }
+    return;
+  }
   const fav = e.target.closest('button[data-fav-id], button[data-fav-fk]');
   if (fav) {
     if (fav.dataset.favFk) openFranchise(fav.dataset.favFk);               // thẻ nhiều phần: mở danh sách để chọn ★ từng phần
@@ -910,6 +943,8 @@ $('ratedList').addEventListener('click', e => {
   const g = ratedGroups().find(x => x.key === r.dataset.fk); if (g) openRatings(g.members);
 });
 $('frList').addEventListener('click', e => {
+  const dl = e.target.closest('button[data-del-id]');
+  if (dl) { const it = db.items[dl.dataset.delId]; if (it) confirmDelete([it.id], T(it)); return; }
   const fv = e.target.closest('button[data-fav-id]');
   if (fv) { const f = db.items[fv.dataset.favId]; if (f) toggleFavorite(f); return; }
   const rt = e.target.closest('button[data-rate]');
@@ -1099,7 +1134,13 @@ $('confirmModal').addEventListener('click', e => { if (e.target === $('confirmMo
 
 /* ---------- khởi động ---------- */
 renderAll();
-scheduleGrouping();
+async function migrateGroups() { // chạy một lần: tính lại bìa và tên gốc của mọi bộ đã gộp bằng ngày chiếu chính xác
+  if (!Object.keys(db.items).length) { db.groupV = 2; saveDb(); return; }
+  if (grouping) return;
+  try { await groupIds(Object.values(db.items).map(it => it.id), true); db.groupV = 2; saveDb(); }
+  catch { groupFailAt = Date.now(); }
+}
+if (db.groupV !== 2) migrateGroups(); else scheduleGrouping();
 cleanQueue(); saveQueue();
 if (queue.length < 30) refill().catch(() => {}); else preloadImages();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});

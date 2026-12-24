@@ -1,3 +1,11 @@
+# Soraphine Anime Tracker v8.1
+
+## Mới ở v8.1
+- **Xóa khỏi thư viện**: nút 🗑 ở góc trái bìa của mỗi thẻ trong Thư viện (có hỏi xác nhận). Thẻ gộp nhiều phần ở tab Đã xem thì xóa cả các phần đã xem của bộ đó. Trong danh sách các phần cũng có nút 🗑 cho từng phần. Xóa kèm điểm và tiến độ; bộ nào đang trong Yêu thích thì vẫn giữ ở Yêu thích.
+- **Sửa lỗi bìa và tên của bộ gộp** (ví dụ 86): trước đây bộ có thể lấy bìa mùa mới nhất thay vì mùa đầu tiên do so sánh ngày chiếu sai. App tự tính lại một lần khi mở có mạng, hoặc bấm Cài đặt → Gộp lại các bộ đã lưu.
+
+---
+
 # Soraphine Anime Tracker v8
 
 ## Mới ở v8

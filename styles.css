@@ -379,3 +379,8 @@ body::after {
 .news-badge.fav{border-color:#ffd16677;color:#ffd166}
 .st-btn.plus{background:#1d2f4a;border-color:#3b5f93;color:#9cc4ff}
 .result-top .prog-bar{margin:6px 0 0;width:100%}
+
+/* ===== v8.1: xóa khỏi thư viện ===== */
+.del-btn{position:absolute;top:7px;left:7px;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff2e;background:#12101acc;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#f0a8bd;font-size:15px;line-height:1;display:grid;place-items:center;padding:0}
+.del-mini{flex:none;width:32px;height:32px;border-radius:9px;border:1px solid #5b3a4b;background:transparent;color:#f0a8bd;font-size:14px;line-height:1;padding:0}
+#confirmModal{z-index:60}
