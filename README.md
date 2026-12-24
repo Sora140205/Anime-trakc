@@ -1,3 +1,12 @@
+# Soraphine Anime Tracker v7
+
+## Mới ở v7: sắp xếp và lọc Thư viện
+- Nút **⇅ Sắp xếp** dưới ô tìm kiếm: Mới thêm nhất, Cũ nhất, Tên A→Z, Năm mới nhất, Năm cũ nhất. Tab Đã xem có thêm *Điểm cao nhất*, tab Đang xem có thêm *Gần xong nhất*. Mỗi tab nhớ kiểu sắp xếp riêng, nhớ cả khi tắt app.
+- Nút **Thể loại**: chọn nhiều thể loại, bộ phải có đủ các thể loại đã chọn. Bộ lọc dùng chung cho các tab, có dòng "N bộ khớp" kèm nút Xóa lọc.
+- "Mới thêm" tính theo lúc bộ đó vào trạng thái hiện tại. Các bộ lưu từ trước chưa có ngày nên luôn nằm cuối danh sách.
+
+---
+
 # Soraphine Anime Tracker v6
 
 ## Mới ở v6: trạng thái Đang xem + đếm tập

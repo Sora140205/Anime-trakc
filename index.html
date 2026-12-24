@@ -54,6 +54,8 @@
           <button class="segment" data-filter="never">Không xem <b id="neverCount">0</b></button>
         </div>
         <div class="search-wrap"><span>⌕</span><input id="librarySearch" placeholder="Tìm trong thư viện..."></div>
+        <div class="lib-tools"><button class="tool-btn" id="sortBtn">⇅ Mới thêm nhất</button><button class="tool-btn" id="lgBtn">Thể loại</button></div>
+        <div class="small-note lib-count hidden" id="libCount"></div>
         <div class="anime-grid" id="libraryGrid"></div>
         <div class="empty-list hidden" id="libraryEmpty">Chưa có anime nào ở đây.<br><span>Hãy random một bộ rồi lưu vào thư viện nhé.</span></div>
       </section>
@@ -153,7 +155,7 @@
           <div class="small-note" id="groupStatus"></div>
         </div>
 
-        <div class="about-row"><span>Phiên bản app</span><b>v6</b></div>
+        <div class="about-row"><span>Phiên bản app</span><b>v7</b></div>
       </section>
     </main>
 <nav class="bottom-nav">
@@ -197,7 +199,7 @@
         <button class="drawer-item" data-view="favorites"><i class="d-ico">★</i><span>Yêu thích</span><b id="favCount">0</b></button>
         <button class="drawer-item" data-view="settings"><i class="d-ico">⚙</i><span>Cài đặt</span></button>
       </nav>
-      <div class="drawer-foot">Soraphine Anime Tracker · v6</div>
+      <div class="drawer-foot">Soraphine Anime Tracker · v7</div>
     </aside>
 
     <div class="modal" id="relatedModal">
@@ -227,6 +229,24 @@
         <div class="filter-label">NĂM PHÁT HÀNH</div>
         <div class="year-row"><select id="fYearFrom" aria-label="Từ năm"></select><span>đến</span><select id="fYearTo" aria-label="Đến năm"></select></div>
         <div class="sheet-actions"><button class="secondary-btn" id="fReset">Xóa lọc</button><button class="primary-btn" id="fApply">Áp dụng</button></div>
+      </div>
+    </div>
+
+    <div class="modal" id="sortModal">
+      <div class="sheet">
+        <div class="eyebrow">THƯ VIỆN</div>
+        <h2>Sắp xếp</h2>
+        <div class="sort-list" id="sortList"></div>
+      </div>
+    </div>
+
+    <div class="modal" id="genreModal">
+      <div class="sheet">
+        <div class="eyebrow">THƯ VIỆN</div>
+        <h2>Lọc theo thể loại</h2>
+        <p class="subhead">Bộ phải có đủ các thể loại đã chọn. Chạm để chọn hoặc bỏ chọn.</p>
+        <div class="chip-row" id="lgChips"></div>
+        <div class="sheet-actions"><button class="secondary-btn" id="lgReset">Xóa lọc</button><button class="primary-btn" id="lgDone">Xong</button></div>
       </div>
     </div>
 

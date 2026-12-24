@@ -26,6 +26,8 @@ db.franchises = db.franchises || {};
 function normalizeSettings(x) {
   const out = { autoNext: true, seasonPopup: true, ratingPopup: true, titleLang: 'romaji', ...(x || {}) };
   const f = (x && x.filter) || {};
+  out.librarySort = { unwatched: 'recent', watching: 'recent', watched: 'recent', never: 'recent', ...((x && x.librarySort) || {}) };
+  out.libraryGenres = Array.isArray(x && x.libraryGenres) ? x.libraryGenres.filter(g => typeof g === 'string') : [];
   out.filter = { formats: Array.isArray(f.formats) ? f.formats : [], genres: Array.isArray(f.genres) ? f.genres : [], yearFrom: Number(f.yearFrom) || 0, yearTo: Number(f.yearTo) || 0 };
   return out;
 }
@@ -97,7 +99,7 @@ async function gql(query, variables = {}) {
 /* ---------- thay đổi trạng thái ---------- */
 function setItem(a, status) {
   const old = db.items[a.id] || {};
-  db.items[a.id] = { ...slim(a), ...old, status, rating: status === 'watched' ? (old.rating || null) : null };
+  db.items[a.id] = { ...slim(a), ...old, status, statusAt: old.status === status && old.statusAt ? old.statusAt : Date.now(), rating: status === 'watched' ? (old.rating || null) : null };
   persist();
 }
 function removeItem(id) { delete db.items[id]; persist(); }
@@ -171,7 +173,7 @@ function toggleStatus(a, status) {
 }
 function setStatus(id, status) { // dùng trong Thư viện
   const it = db.items[id]; if (!it) return;
-  it.status = status;
+  it.status = status; it.statusAt = Date.now();
   if (status !== 'watched') it.rating = null;
   persist();
   toast('Đã chuyển sang ' + STATUS_SHORT[status]);
@@ -486,10 +488,58 @@ function groupsByStatus(status) {
 }
 function avgOf(list) { const r = list.filter(x => x.rating); return r.length ? r.reduce((s, x) => s + x.rating, 0) / r.length : null; }
 function fmtAvg(v) { return Number.isInteger(v) ? String(v) : v.toFixed(1); }
+const SORT_LABEL = { recent: 'Mới thêm nhất', oldest: 'Cũ nhất', az: 'Tên A→Z', yearDesc: 'Năm mới nhất', yearAsc: 'Năm cũ nhất', rating: 'Điểm cao nhất', progress: 'Gần xong nhất' };
+const SORT_BY_TAB = {
+  unwatched: ['recent', 'oldest', 'az', 'yearDesc', 'yearAsc'],
+  watching: ['recent', 'oldest', 'progress', 'az', 'yearDesc', 'yearAsc'],
+  watched: ['recent', 'oldest', 'rating', 'az', 'yearDesc', 'yearAsc'],
+  never: ['recent', 'oldest', 'az', 'yearDesc', 'yearAsc']
+};
+function currentSort() { const m = db.settings.librarySort[filter]; return SORT_BY_TAB[filter].includes(m) ? m : 'recent'; }
+function sortGroups(groups, mode) {
+  const meta = new Map(groups.map(g => {
+    const m = g.members, t = totalEps(m[0]);
+    return [g, { at: Math.max(0, ...m.map(x => x.statusAt || 0)), year: yearOf(g.head), name: T(g.head).toLowerCase(), rating: avgOf(m), prog: t ? (m[0].progress || 0) / t : 0 }];
+  }));
+  const M = g => meta.get(g);
+  if (mode === 'recent' || mode === 'oldest') { // bộ cũ chưa có ngày thêm luôn nằm cuối
+    const dated = groups.filter(g => M(g).at > 0), undated = groups.filter(g => !M(g).at);
+    dated.sort((a, b) => mode === 'recent' ? M(b).at - M(a).at : M(a).at - M(b).at);
+    return [...dated, ...undated];
+  }
+  const nullsLast = (x, y, f) => x === null || x === undefined ? (y === null || y === undefined ? 0 : 1) : (y === null || y === undefined ? -1 : f(x, y));
+  const cmp = {
+    az: (a, b) => M(a).name.localeCompare(M(b).name, 'vi', { sensitivity: 'base' }),
+    yearDesc: (a, b) => nullsLast(M(a).year, M(b).year, (x, y) => y - x),
+    yearAsc: (a, b) => nullsLast(M(a).year, M(b).year, (x, y) => x - y),
+    rating: (a, b) => nullsLast(M(a).rating, M(b).rating, (x, y) => y - x),
+    progress: (a, b) => M(b).prog - M(a).prog
+  }[mode];
+  return [...groups].sort(cmp);
+}
+function renderLibraryTools(n) {
+  const lg = db.settings.libraryGenres;
+  $('sortBtn').textContent = '⇅ ' + SORT_LABEL[currentSort()];
+  $('lgBtn').textContent = lg.length ? `Thể loại · ${lg.length}` : 'Thể loại';
+  $('lgBtn').classList.toggle('on', lg.length > 0);
+  $('libCount').classList.toggle('hidden', !lg.length);
+  if (lg.length) $('libCount').innerHTML = `${n} bộ khớp thể loại: ${esc(lg.join(', '))} · <button class="link-clear" id="lgClear">Xóa lọc</button>`;
+}
+function openSort() {
+  $('sortList').innerHTML = SORT_BY_TAB[filter].map(k => `<button class="sort-opt${k === currentSort() ? ' active' : ''}" data-sort="${k}"><span>${SORT_LABEL[k]}</span><i>${k === currentSort() ? '✓' : ''}</i></button>`).join('');
+  $('sortModal').classList.add('open');
+}
+function renderLgChips() {
+  $('lgChips').innerHTML = GENRES.map(g => `<button class="fchip${db.settings.libraryGenres.includes(g) ? ' on' : ''}" data-val="${esc(g)}">${esc(g)}</button>`).join('');
+}
 function renderLibrary() {
   const q = $('librarySearch').value.toLowerCase();
   ['unwatched', 'watching', 'watched', 'never'].forEach(s => { $(s + 'Count').textContent = groupsByStatus(s).length; });
-  const groups = groupsByStatus(filter).filter(g => [g.head.title, g.head.romaji, g.head.titleEn, ...g.members.flatMap(m => [m.title, m.romaji, m.titleEn])].filter(Boolean).join(' ').toLowerCase().includes(q));
+  const lg = db.settings.libraryGenres;
+  let groups = groupsByStatus(filter).filter(g => [g.head.title, g.head.romaji, g.head.titleEn, ...g.members.flatMap(m => [m.title, m.romaji, m.titleEn])].filter(Boolean).join(' ').toLowerCase().includes(q));
+  if (lg.length) groups = groups.filter(g => g.members.some(m => lg.every(x => (m.genres || []).includes(x))));
+  groups = sortGroups(groups, currentSort());
+  renderLibraryTools(groups.length);
   const actions = a => {
     if (a.status === 'unwatched') return `<button data-action="watching" data-id="${a.id}">▶ Đang xem</button><button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button><button class="mark-never wide" data-action="never" data-id="${a.id}">⊘ Không xem</button>`;
     if (a.status === 'watching') return `<button class="mark-more" data-action="plus" data-id="${a.id}">＋1 tập</button><button class="mark-watched" data-action="watched" data-id="${a.id}">✓ Đã xem</button>`;
@@ -508,6 +558,7 @@ function renderLibrary() {
     const favBtn = `<button class="fav-btn${favAny ? ' on' : ''}" ${multi ? `data-fav-fk="${esc(g.key)}"` : `data-fav-id="${fm.id}"`} aria-label="Yêu thích">${favAny ? '★' : '☆'}</button>`;
     return `<article class="anime-card"><div class="cover-wrap"><img src="${esc(h.image)}" alt="" loading="lazy">${favBtn}</div><div class="anime-card-body"><h3>${esc(T(h))}</h3><p>${esc(h.format)} · ${esc(h.year)}${multi ? ' · ' + g.members.length + ' phần' : ''}</p>${!multi && g.members[0].id !== h.id ? `<p class="card-sub">${esc(T(g.members[0]))}</p>` : ''}${!multi ? prog(g.members[0]) : ''}<div class="card-actions">${act}</div>${avg !== null ? `<p style="margin-top:8px;color:#c4a6ff">★ ${fmtAvg(avg)}/10</p>` : ''}</div></article>`;
   }).join('');
+  $('libraryEmpty').innerHTML = (q || lg.length) ? 'Không có bộ nào khớp.<br><span>Thử đổi từ khóa hoặc bỏ lọc thể loại.</span>' : 'Chưa có anime nào ở đây.<br><span>Hãy random một bộ rồi lưu vào thư viện nhé.</span>';
   $('libraryEmpty').classList.toggle('hidden', groups.length !== 0);
 }
 
@@ -889,6 +940,27 @@ $('fReset').addEventListener('click', () => { if (fDraft) { fDraft = { formats: 
 $('fApply').addEventListener('click', () => { if (fDraft) applyFilter(); });
 $('filterModal').addEventListener('click', e => { if (e.target === $('filterModal')) closeFilter(); });
 $('randomNote').addEventListener('click', e => { if (e.target.closest('#undoBtn')) undoLast(); });
+
+/* ---------- Sắp xếp / lọc thể loại của Thư viện ---------- */
+$('sortBtn').addEventListener('click', openSort);
+$('sortList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sort]'); if (!b) return;
+  db.settings.librarySort[filter] = b.dataset.sort; saveDb();
+  $('sortModal').classList.remove('open'); renderLibrary();
+});
+$('sortModal').addEventListener('click', e => { if (e.target === $('sortModal')) $('sortModal').classList.remove('open'); });
+$('lgBtn').addEventListener('click', () => { renderLgChips(); $('genreModal').classList.add('open'); });
+$('lgChips').addEventListener('click', e => {
+  const b = e.target.closest('.fchip'); if (!b) return;
+  const l = db.settings.libraryGenres, i = l.indexOf(b.dataset.val);
+  if (i >= 0) l.splice(i, 1); else l.push(b.dataset.val);
+  saveDb(); renderLgChips(); renderLibrary();
+});
+function clearLibGenres() { db.settings.libraryGenres = []; saveDb(); renderLgChips(); renderLibrary(); }
+$('lgReset').addEventListener('click', clearLibGenres);
+$('libCount').addEventListener('click', e => { if (e.target.closest('#lgClear')) clearLibGenres(); });
+$('lgDone').addEventListener('click', () => $('genreModal').classList.remove('open'));
+$('genreModal').addEventListener('click', e => { if (e.target === $('genreModal')) $('genreModal').classList.remove('open'); });
 
 /* ---------- Tiến độ tập ---------- */
 $('epMinus').addEventListener('click', () => { if (epState) $('epInput').value = String(Math.max(0, epValue() - 1)); });
