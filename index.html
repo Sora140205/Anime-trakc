@@ -108,6 +108,31 @@
         <button class="secondary-btn wide-btn" id="newsRefresh">↻ Làm mới</button>
       </section>
 
+      <section class="view" id="view-season">
+        <div class="eyebrow">SEASONAL</div>
+        <h1>Anime theo mùa</h1>
+        <p class="subhead">Chọn mùa để xem các bộ khởi chiếu trong mùa đó, giống MyAnimeList.</p>
+        <div class="season-bar">
+          <button class="season-step" id="seasonPrev" aria-label="Mùa trước">‹</button>
+          <button class="season-pick" id="seasonPick"><b id="seasonLabel">Thu 2026</b><small id="seasonRange">Th10 – Th12</small></button>
+          <button class="season-step" id="seasonNext" aria-label="Mùa sau">›</button>
+        </div>
+        <div class="chip-tabs" id="seasonFormats">
+          <button class="chip-tab active" data-sf="all">Tất cả</button>
+          <button class="chip-tab" data-sf="TV">TV</button>
+          <button class="chip-tab" data-sf="MOVIE">Movie</button>
+          <button class="chip-tab" data-sf="ONA">ONA</button>
+          <button class="chip-tab" data-sf="OVA">OVA</button>
+        </div>
+        <div class="season-tools">
+          <span class="small-note" id="seasonNote"></span>
+          <select id="seasonSort" aria-label="Sắp xếp"><option value="popular">Phổ biến</option><option value="score">Điểm cao</option><option value="date">Ngày chiếu</option></select>
+          <button class="mini-btn" id="seasonRefresh" aria-label="Làm mới">↻</button>
+        </div>
+        <div class="news-list" id="seasonList"></div>
+        <button class="secondary-btn wide-btn hidden" id="seasonMore">Tải thêm</button>
+      </section>
+
       <section class="view" id="view-favorites">
         <div class="eyebrow">YOUR TREASURES</div>
         <h1>Yêu thích</h1>
@@ -156,7 +181,7 @@
           <div class="small-note" id="groupStatus"></div>
         </div>
 
-        <div class="about-row"><span>Phiên bản app</span><b>v8.1</b></div>
+        <div class="about-row"><span>Phiên bản app</span><b>v9</b></div>
       </section>
     </main>
 <nav class="bottom-nav">
@@ -180,9 +205,9 @@
     <small>News</small>
   </button>
 
-  <button class="nav-item" data-view="stats">
-    <img src="assets/icons/stats.png" alt="">
-    <small>Thống kê</small>
+  <button class="nav-item" data-view="season">
+    <img src="assets/icons/season.png" alt="">
+    <small>Mùa</small>
   </button>
 </nav>
 
@@ -194,13 +219,14 @@
         <button class="drawer-item" data-view="library"><img src="assets/icons/library.png" alt=""><span>Thư viện</span></button>
         <button class="drawer-item" data-view="search"><img src="assets/icons/search.png" alt=""><span>Tìm kiếm</span></button>
         <button class="drawer-item" data-view="news"><img src="assets/icons/news.png" alt=""><span>News</span></button>
+        <button class="drawer-item" data-view="season"><img src="assets/icons/season.png" alt=""><span>Anime theo mùa</span></button>
         <button class="drawer-item" data-view="ratings"><img src="assets/icons/rating.png" alt=""><span>Đánh giá</span></button>
         <button class="drawer-item" data-view="stats"><img src="assets/icons/stats.png" alt=""><span>Thống kê</span></button>
         <div class="drawer-sep"></div>
         <button class="drawer-item" data-view="favorites"><i class="d-ico">★</i><span>Yêu thích</span><b id="favCount">0</b></button>
         <button class="drawer-item" data-view="settings"><i class="d-ico">⚙</i><span>Cài đặt</span></button>
       </nav>
-      <div class="drawer-foot">Soraphine Anime Tracker · v8.1</div>
+      <div class="drawer-foot">Soraphine Anime Tracker · v9</div>
     </aside>
 
     <div class="modal" id="relatedModal">
@@ -230,6 +256,17 @@
         <div class="filter-label">NĂM PHÁT HÀNH</div>
         <div class="year-row"><select id="fYearFrom" aria-label="Từ năm"></select><span>đến</span><select id="fYearTo" aria-label="Đến năm"></select></div>
         <div class="sheet-actions"><button class="secondary-btn" id="fReset">Xóa lọc</button><button class="primary-btn" id="fApply">Áp dụng</button></div>
+      </div>
+    </div>
+
+    <div class="modal" id="seasonModal">
+      <div class="sheet">
+        <div class="eyebrow">ANIME THEO MÙA</div>
+        <h2>Chọn mùa</h2>
+        <p class="subhead">Mùa tính theo tháng khởi chiếu như MyAnimeList.</p>
+        <div class="season-grid" id="seasonGrid"></div>
+        <div class="year-row"><select id="seasonYear" aria-label="Năm"></select></div>
+        <div class="sheet-actions"><button class="secondary-btn" id="seasonNow">Mùa hiện tại</button><button class="primary-btn" id="seasonApply">Xem mùa này</button></div>
       </div>
     </div>
 

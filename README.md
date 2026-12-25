@@ -1,3 +1,14 @@
+# Soraphine Anime Tracker v9
+
+## Mới ở v9: Anime theo mùa
+- Tab **Mùa** thay chỗ Thống kê ở thanh dưới (Thống kê vẫn nằm trong menu bên trái). Menu bên trái cũng có mục "Anime theo mùa".
+- Chọn mùa giống MyAnimeList: **Đông** (T1–T3), **Xuân** (T4–T6), **Hè** (T7–T9), **Thu** (T10–T12) kèm năm. Có nút ‹ › để chuyển mùa trước/sau, bấm vào tên mùa để chọn nhanh bất kỳ mùa nào từ 1960.
+- Lọc theo loại (Tất cả, TV, Movie, ONA, OVA), sắp xếp theo Phổ biến / Điểm cao / Ngày chiếu, có nút Tải thêm.
+- Bấm một bộ để xem chi tiết và thêm vào Định xem, Đang xem, Đã xem, Yêu thích. Bộ nào đã lưu hiện nhãn trạng thái ngay trên thẻ.
+- Danh sách mùa được lưu tạm (10 mùa gần nhất), mùa đã qua giữ 24 giờ, mùa hiện tại và sắp tới giữ 3 giờ. Mùa bạn chọn lần cuối được nhớ lại.
+
+---
+
 # Soraphine Anime Tracker v8.1
 
 ## Mới ở v8.1

@@ -27,6 +27,13 @@ function normalizeSettings(x) {
   const out = { autoNext: true, seasonPopup: true, ratingPopup: true, titleLang: 'romaji', ...(x || {}) };
   const f = (x && x.filter) || {};
   out.librarySort = { unwatched: 'recent', watching: 'recent', watched: 'recent', never: 'recent', ...((x && x.librarySort) || {}) };
+  const ss = (x && x.seasonSel) || {}, now = new Date(), mo = now.getMonth() + 1;
+  out.seasonSel = {
+    season: ['winter', 'spring', 'summer', 'fall'].includes(ss.season) ? ss.season : (mo <= 3 ? 'winter' : mo <= 6 ? 'spring' : mo <= 9 ? 'summer' : 'fall'),
+    year: Number.isInteger(ss.year) && ss.year >= 1950 && ss.year <= 2100 ? ss.year : now.getFullYear(),
+    format: ['all', 'TV', 'MOVIE', 'ONA', 'OVA'].includes(ss.format) ? ss.format : 'all',
+    sort: ['popular', 'score', 'date'].includes(ss.sort) ? ss.sort : 'popular'
+  };
   out.libraryGenres = Array.isArray(x && x.libraryGenres) ? x.libraryGenres.filter(g => typeof g === 'string') : [];
   out.filter = { formats: Array.isArray(f.formats) ? f.formats : [], genres: Array.isArray(f.genres) ? f.genres : [], yearFrom: Number(f.yearFrom) || 0, yearTo: Number(f.yearTo) || 0 };
   return out;
@@ -708,7 +715,7 @@ function renderFavorites() {
   $('favEmpty').classList.toggle('hidden', favs.length !== 0);
 }
 function renderAll() {
-  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); renderNews(); renderNewsDetail(); renderSettings(); renderFilterBtn(); renderContinue(); updateFavBtn();
+  renderLibrary(); renderRatings(); renderStats(); renderSearch(); renderRelated(); renderRateModal(); renderFavorites(); renderFranchise(); renderNews(); renderSeason(); renderNewsDetail(); renderSettings(); renderFilterBtn(); renderContinue(); updateFavBtn();
 }
 
 /* ---------- News: anime sắp ra mắt / mới lên sóng (từ AniList) ---------- */
@@ -844,13 +851,12 @@ function savedLabel(id) {
   const t = totalEps(it);
   return STATUS_SHORT[it.status] + (it.status === 'watching' ? ` · Tập ${it.progress || 0}${t ? '/' + t : ''}` : '');
 }
-function renderNews() {
-  $('newsList').innerHTML = newsItems.map(n => {
-    const b = newsBadge(n), saved = savedLabel(n.id), ep = newsTab === 'mine' ? countdownText(n) : nextEpText(n), unseen = unseenAired(n), fav = !!db.items[n.id]?.favorite;
-    const meta = [n.format, n.episodes !== '—' ? n.episodes + ' tập' : '', n.studio].filter(Boolean).join(' · ');
-    return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${unseen ? `<span class="news-badge new">Còn ${unseen} tập chưa xem</span>` : ''}${saved ? `<span class="news-badge saved">${esc(saved)}</span>` : ''}${fav ? '<span class="news-badge fav">★</span>' : ''}</div></div></article>`;
-  }).join('');
+function newsCardHtml(n, mine = false, season = false) {
+  const b = newsBadge(n), saved = savedLabel(n.id), ep = mine ? countdownText(n) : nextEpText(n), unseen = unseenAired(n), fav = !!db.items[n.id]?.favorite;
+  const meta = [n.format, n.episodes !== '—' ? n.episodes + ' tập' : '', n.studio].filter(Boolean).join(' · ');
+  return `<article class="news-card" data-news-id="${n.id}"><img src="${esc(n.image)}" alt="" loading="lazy"><div class="news-body"><h3>${esc(T(n))}</h3><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-meta">${esc(meta)}</div><div class="news-tags">${season && n.score ? `<span class="news-badge score">★ ${(n.score / 10).toFixed(1)}</span>` : ''}<span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}${unseen ? `<span class="news-badge new">Còn ${unseen} tập chưa xem</span>` : ''}${saved ? `<span class="news-badge saved">${esc(saved)}</span>` : ''}${fav ? '<span class="news-badge fav">★</span>' : ''}</div></div></article>`;
 }
+function renderNews() { $('newsList').innerHTML = newsItems.map(n => newsCardHtml(n, newsTab === 'mine')).join(''); }
 function openNews(id) {
   newsOpenId = id; renderNewsDetail();
   if (!newsOpenId) return;
@@ -859,7 +865,7 @@ function openNews(id) {
 function closeNews() { $('newsModal').classList.remove('open'); newsOpenId = null; }
 function renderNewsDetail() {
   if (!newsOpenId) return;
-  const n = newsItems.find(x => x.id === newsOpenId);
+  const n = findNews(newsOpenId);
   if (!n) { closeNews(); return; }
   const b = newsBadge(n), ep = nextEpText(n), fav = !!db.items[n.id]?.favorite;
   const meta = [n.format, n.episodes !== '—' ? n.episodes + ' tập' : '', n.duration ? n.duration + ' phút/tập' : '', n.studio, n.score ? 'AniList ' + (n.score / 10).toFixed(1) + '/10' : ''].filter(Boolean).join(' · ');
@@ -867,12 +873,105 @@ function renderNewsDetail() {
   $('newsDetail').innerHTML = `${n.banner ? `<img class="news-banner" src="${esc(n.banner)}" alt="">` : ''}<div class="news-head"><img src="${esc(n.image)}" alt=""><div><h2>${esc(T(n))}</h2><div class="news-date">${esc(dateText(n.sd))}</div><div class="news-tags"><span class="news-badge ${b.cls}">${esc(b.text)}</span>${ep ? `<span class="news-badge ep">${esc(ep)}</span>` : ''}</div></div></div><div class="news-meta" style="margin:10px 0 8px">${esc(meta)}</div><div class="chips" style="margin-bottom:10px">${n.genres.slice(0, 4).map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div><p class="news-desc">${esc(n.desc || 'Chưa có mô tả.')}</p><div class="news-actions">${statusButtons(n.id)}<div class="news-links"><button class="fav-chip${fav ? ' on' : ''}" data-news-fav="${n.id}">${fav ? '★ Yêu thích' : '☆ Yêu thích'}</button>${links}</div></div>`;
 }
 
+/* ---------- Anime theo mùa (kiểu MyAnimeList) ---------- */
+const SEASONS = { winter: { label: 'Đông', m: [1, 3] }, spring: { label: 'Xuân', m: [4, 6] }, summer: { label: 'Hè', m: [7, 9] }, fall: { label: 'Thu', m: [10, 12] } };
+const SEASON_ORDER = ['winter', 'spring', 'summer', 'fall'];
+const SEASON_FORMATS = { all: 'TV,TV_SHORT,MOVIE,ONA,OVA', TV: 'TV,TV_SHORT', MOVIE: 'MOVIE', ONA: 'ONA', OVA: 'OVA' };
+const SEASON_SORT = { popular: 'POPULARITY_DESC', score: 'SCORE_DESC', date: 'START_DATE' };
+const SEASON_KEY = 'soraphine-season-v9';
+let seasonItems = [], seasonPage = 1, seasonMore = false, seasonTok = 0, seasonBusy = false, seasonError = '', seasonDraft = null;
+let seasonCache = readJSON(SEASON_KEY, {});
+function nowSeason() { const d = new Date(), m = d.getMonth() + 1; return { season: m <= 3 ? 'winter' : m <= 6 ? 'spring' : m <= 9 ? 'summer' : 'fall', year: d.getFullYear() }; }
+function seasonRange(sel) { // mùa theo tháng khởi chiếu như MAL: Đông T1–T3, Xuân T4–T6, Hè T7–T9, Thu T10–T12
+  const [m1, m2] = SEASONS[sel.season].m, fi = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  return { m1, m2, greater: fi(new Date(sel.year, m1 - 1, 0)), lesser: fi(new Date(sel.year, m2, 1)) };
+}
+function seasonKey(sel) { return `${sel.season}-${sel.year}-${sel.format}-${sel.sort}`; }
+async function fetchSeasonPage(sel, page) {
+  const r = seasonRange(sel);
+  const q = `query($page:Int){Page(page:$page,perPage:30){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,format_in:[${SEASON_FORMATS[sel.format]}],startDate_greater:${r.greater},startDate_lesser:${r.lesser},sort:${SEASON_SORT[sel.sort]}){${NEWS_FIELDS}}}}`;
+  const data = await gql(q, { page });
+  const items = data.Page.media.filter(m => !m.isAdult).map(normalizeNews)
+    .filter(n => n.sd && n.sd.year === sel.year && n.sd.month >= r.m1 && n.sd.month <= r.m2); // bỏ các bộ chỉ có năm, chưa có tháng
+  return { items, hasNext: !!data.Page.pageInfo?.hasNextPage };
+}
+function saveSeasonCache() {
+  const keys = Object.keys(seasonCache).sort((a, b) => seasonCache[b].t - seasonCache[a].t);
+  keys.slice(10).forEach(k => delete seasonCache[k]); // chỉ giữ 10 mùa gần nhất
+  try { localStorage.setItem(SEASON_KEY, JSON.stringify(seasonCache)); } catch {}
+}
+function renderSeasonHeader() {
+  const sel = db.settings.seasonSel, [m1, m2] = SEASONS[sel.season].m;
+  $('seasonLabel').textContent = `${SEASONS[sel.season].label} ${sel.year}`; $('seasonRange').textContent = `Th${m1} – Th${m2}`;
+  document.querySelectorAll('#seasonFormats .chip-tab').forEach(b => b.classList.toggle('active', b.dataset.sf === sel.format));
+  $('seasonSort').value = sel.sort;
+}
+function renderSeason() {
+  $('seasonList').innerHTML = seasonItems.map(n => newsCardHtml(n, false, true)).join('');
+  $('seasonMore').classList.toggle('hidden', !seasonMore);
+  $('seasonMore').disabled = seasonBusy; $('seasonMore').textContent = seasonBusy ? 'Đang tải...' : 'Tải thêm';
+  $('seasonNote').textContent = seasonError || (seasonBusy && !seasonItems.length ? 'Đang tải...' : seasonItems.length ? `${seasonItems.length}${seasonMore ? '+' : ''} bộ` : (seasonBusy ? 'Đang tải...' : 'Chưa có bộ nào trong mùa này.'));
+}
+async function loadSeason(more = false, force = false) {
+  const sel = db.settings.seasonSel, key = seasonKey(sel);
+  renderSeasonHeader(); seasonError = '';
+  if (!more) {
+    const c = seasonCache[key];
+    seasonPage = 1;
+    if (c && !force) {
+      seasonItems = c.items; seasonMore = c.hasNext; renderSeason();
+      const past = new Date(sel.year, SEASONS[sel.season].m[1], 1).getTime() < Date.now() - 30 * 86400000;
+      if (Date.now() - c.t < (past ? 24 : 3) * 3600000) return;
+    } else { seasonItems = []; seasonMore = false; }
+  }
+  const tok = ++seasonTok, page = more ? seasonPage + 1 : 1;
+  seasonBusy = true; renderSeason();
+  try {
+    const r = await fetchSeasonPage(sel, page);
+    if (tok !== seasonTok) return;
+    if (more) { const have = new Set(seasonItems.map(x => x.id)); seasonItems = [...seasonItems, ...r.items.filter(x => !have.has(x.id))]; seasonPage = page; }
+    else { seasonItems = r.items; seasonPage = 1; seasonCache[key] = { t: Date.now(), items: r.items, hasNext: r.hasNext }; saveSeasonCache(); }
+    seasonMore = r.hasNext;
+  } catch (e) { if (tok === seasonTok) seasonError = (seasonItems.length ? 'Không tải được thêm. ' : '') + (e.message || 'Không tải được danh sách mùa.'); }
+  finally { if (tok === seasonTok) { seasonBusy = false; renderSeason(); } }
+}
+function setSeasonSel(patch) { db.settings.seasonSel = { ...db.settings.seasonSel, ...patch }; saveDb(); loadSeason(); }
+function stepSeason(dir) {
+  const sel = db.settings.seasonSel; let i = SEASON_ORDER.indexOf(sel.season) + dir, y = sel.year;
+  if (i > 3) { i = 0; y++; } else if (i < 0) { i = 3; y--; }
+  setSeasonSel({ season: SEASON_ORDER[i], year: y });
+}
+function renderSeasonPicker() {
+  $('seasonGrid').innerHTML = SEASON_ORDER.map(k => `<button class="season-opt${seasonDraft.season === k ? ' active' : ''}" data-ss="${k}">${SEASONS[k].label}<small>Th${SEASONS[k].m[0]} – Th${SEASONS[k].m[1]}</small></button>`).join('');
+  $('seasonYear').value = String(seasonDraft.year);
+}
+(() => { // danh sách năm cho ô chọn mùa
+  const top = new Date().getFullYear() + 2, o = [];
+  for (let y = top; y >= 1960; y--) o.push(`<option value="${y}">${y}</option>`);
+  $('seasonYear').innerHTML = o.join('');
+})();
+function findNews(id) { return newsItems.find(x => x.id === id) || seasonItems.find(x => x.id === id); }
+$('seasonPrev').addEventListener('click', () => stepSeason(-1));
+$('seasonNext').addEventListener('click', () => stepSeason(1));
+$('seasonPick').addEventListener('click', () => { const s = db.settings.seasonSel; seasonDraft = { season: s.season, year: s.year }; renderSeasonPicker(); $('seasonModal').classList.add('open'); });
+$('seasonGrid').addEventListener('click', e => { const b = e.target.closest('.season-opt'); if (b && seasonDraft) { seasonDraft.season = b.dataset.ss; renderSeasonPicker(); } });
+$('seasonYear').addEventListener('change', e => { if (seasonDraft) seasonDraft.year = Number(e.target.value); });
+$('seasonNow').addEventListener('click', () => { seasonDraft = nowSeason(); renderSeasonPicker(); });
+$('seasonApply').addEventListener('click', () => { if (!seasonDraft) return; const d = seasonDraft; $('seasonModal').classList.remove('open'); seasonDraft = null; setSeasonSel({ season: d.season, year: d.year }); });
+$('seasonModal').addEventListener('click', e => { if (e.target === $('seasonModal')) { $('seasonModal').classList.remove('open'); seasonDraft = null; } });
+$('seasonFormats').addEventListener('click', e => { const b = e.target.closest('button[data-sf]'); if (b) setSeasonSel({ format: b.dataset.sf }); });
+$('seasonSort').addEventListener('change', e => setSeasonSel({ sort: e.target.value }));
+$('seasonRefresh').addEventListener('click', () => loadSeason(false, true));
+$('seasonMore').addEventListener('click', () => { if (!seasonBusy) loadSeason(true); });
+$('seasonList').addEventListener('click', e => { const c = e.target.closest('.news-card'); if (c) openNews(Number(c.dataset.newsId)); });
+
 /* ---------- điều hướng & sự kiện ---------- */
 function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   document.querySelectorAll('.nav-item, .drawer-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   if (name === 'library') renderLibrary();
   if (name === 'news') loadNews(newsTab);
+  if (name === 'season') loadSeason();
   window.scrollTo(0, 0);
 }
 function openDrawer() { $('drawer').classList.add('open'); $('drawerBackdrop').classList.add('open'); }
@@ -960,9 +1059,9 @@ $('newsRefresh').addEventListener('click', () => loadNews(newsTab, true));
 $('newsList').addEventListener('click', e => { const c = e.target.closest('.news-card'); if (c) openNews(Number(c.dataset.newsId)); });
 $('newsDetail').addEventListener('click', e => {
   const f = e.target.closest('button[data-news-fav]');
-  if (f) { const n = newsItems.find(x => x.id === Number(f.dataset.newsFav)); if (n) toggleFavorite(n); return; }
+  if (f) { const n = findNews(Number(f.dataset.newsFav)); if (n) toggleFavorite(n); return; }
   const b = e.target.closest('button[data-st]'); if (!b) return;
-  const n = newsItems.find(x => x.id === Number(b.dataset.id)); if (n) toggleStatus(n, b.dataset.st);
+  const n = findNews(Number(b.dataset.id)); if (n) toggleStatus(n, b.dataset.st);
 });
 $('newsClose').addEventListener('click', closeNews);
 $('newsModal').addEventListener('click', e => { if (e.target === $('newsModal')) closeNews(); });
